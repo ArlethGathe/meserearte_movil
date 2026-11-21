@@ -23,4 +23,12 @@
 
     <string name="menu_disponibilidad">Disponibilidad</string>
     <string name="widget_descripcion">Muestra tu próximo evento de MesereArte</string>
+
+    <string name="menu_reportes">Reportes</string>
+    <string name="menu_cap_evento">Mi evento</string>
+    <string name="menu_cap_asistencias">Asistencias</string>
+    <string name="menu_cap_avisos">Avisos del evento</string>
+    <string name="menu_cap_reportes">Reportes</string>
+    <string name="menu_cap_modo_mesero">Volver al modo mesero</string>
+    <string name="detalle_punto_reunion">Entrada de servicio, 45 minutos antes</string>
 </resources>

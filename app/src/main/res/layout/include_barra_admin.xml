@@ -64,6 +64,13 @@
                 android:layout_height="wrap_content"
                 android:text="Asignaciones" />
 
+            <TextView
+                android:id="@+id/tabReportes"
+                style="@style/Mesere.Tab"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Reportes" />
+
         </LinearLayout>
     </HorizontalScrollView>
 

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/menu_cap_evento"
+        android:title="@string/menu_cap_evento"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_cap_asistencias"
+        android:title="@string/menu_cap_asistencias"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_cap_avisos"
+        android:title="@string/menu_cap_avisos"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_cap_reportes"
+        android:title="@string/menu_cap_reportes"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_cap_modo_mesero"
+        android:title="@string/menu_cap_modo_mesero"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_cap_cerrar_sesion"
+        android:title="@string/menu_cerrar_sesion"
+        app:showAsAction="never" />
+</menu>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/notificacionesEventoRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/brown_dark"
+    android:orientation="vertical">
+
+    <include layout="@layout/include_barra_capitan" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/cream">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/Mesere.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Avisos del evento" />
+
+            <TextView
+                android:id="@+id/tvAvisosEvento"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" />
+
+            <TextView
+                style="@style/Mesere.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Tipo de aviso" />
+
+            <Spinner
+                android:id="@+id/spPlantilla"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+            <TextView
+                style="@style/Mesere.Label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mensaje para el equipo" />
+
+            <EditText
+                android:id="@+id/etMensajeCap"
+                style="@style/Mesere.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="top|start"
+                android:hint="Escribe el aviso"
+                android:inputType="textMultiLine|textCapSentences"
+                android:minLines="3" />
+
+            <Button
+                android:id="@+id/btnEnviarCap"
+                style="@style/Mesere.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Enviar aviso al equipo" />
+
+            <TextView
+                style="@style/Mesere.CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="12dp"
+                android:text="Avisos enviados" />
+
+            <TextView
+                android:id="@+id/tvAvisosCapVacio"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="Aún no has enviado avisos de este evento"
+                android:visibility="gone" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvAvisosCap"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:nestedScrollingEnabled="false" />
+
+        </LinearLayout>
+    </ScrollView>
+
+</LinearLayout>

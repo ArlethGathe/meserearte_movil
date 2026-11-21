@@ -104,7 +104,8 @@ fun AppCompatActivity.configurarBarraAdmin(tabActual: Int) {
         R.id.tabSalas to "Salas",
         R.id.tabUsuarios to "Usuarios",
         R.id.tabEventos to "Eventos",
-        R.id.tabAsignaciones to "Asignaciones"
+        R.id.tabAsignaciones to "Asignaciones",
+        R.id.tabReportes to "Reportes"
     )
 
     for ((id, nombre) in pestanas) {
@@ -115,6 +116,7 @@ fun AppCompatActivity.configurarBarraAdmin(tabActual: Int) {
             when (id) {
                 R.id.tabInicio -> volverAlPanel()
                 R.id.tabEventos -> abrirSeccionAdmin(EventosActivity::class.java)
+                R.id.tabReportes -> abrirSeccionAdmin(ReportesActivity::class.java)
                 R.id.tabUsuarios -> abrirSeccionAdmin(UsuariosActivity::class.java)
                 else -> avisarEnDesarrollo(nombre)
             }
@@ -148,6 +150,10 @@ fun AppCompatActivity.manejarMenuAdmin(item: MenuItem): Boolean {
         }
         R.id.menu_admin_usuarios -> {
             abrirSeccionAdmin(UsuariosActivity::class.java)
+            true
+        }
+        R.id.menu_admin_reportes -> {
+            abrirSeccionAdmin(ReportesActivity::class.java)
             true
         }
         R.id.menu_admin_notificaciones -> {
@@ -261,7 +267,95 @@ fun AppCompatActivity.manejarMenuMesero(item: MenuItem): Boolean {
             true
         }
         R.id.menu_mesero_capitan -> {
-            abrirSeccionMesero(AsistenciasActivity::class.java)
+            abrirSeccionMesero(EventoCapitanActivity::class.java)
+            true
+        }
+        else -> false
+    }
+}
+
+// ---------- Barra superior, pestañas y menú del CAPITÁN ----------
+
+fun AppCompatActivity.configurarBarraCapitan(tabActual: Int) {
+    val toolbar = findViewById<MaterialToolbar>(R.id.toolbarCapitan)
+    setSupportActionBar(toolbar)
+
+    val correo = correoActual()
+    if (correo.isNotEmpty()) toolbar.subtitle = correo
+
+    val pestanas = listOf(
+        R.id.tabCapEvento,
+        R.id.tabCapAsistencias,
+        R.id.tabCapAvisos,
+        R.id.tabCapReportes
+    )
+
+    for (id in pestanas) {
+        val tab = findViewById<TextView>(id)
+        if (id == tabActual) marcarPestanaActiva(tab)
+
+        tab.setOnClickListener {
+            when (id) {
+                R.id.tabCapEvento -> irAlEventoCapitan()
+                R.id.tabCapAsistencias ->
+                    abrirSeccionCapitan(AsistenciasActivity::class.java)
+                R.id.tabCapAvisos ->
+                    abrirSeccionCapitan(NotificacionesEventoActivity::class.java)
+                R.id.tabCapReportes ->
+                    abrirSeccionCapitan(ReportesCapitanActivity::class.java)
+            }
+        }
+    }
+}
+
+// Mi evento (Vista 14) queda en la pila; las demás secciones del capitán
+// se reemplazan entre sí.
+fun AppCompatActivity.abrirSeccionCapitan(destino: Class<*>) {
+    if (this.javaClass == destino) return
+    val nuevo = Intent(this, destino)
+    nuevo.putExtra(EXTRA_CORREO, correoActual())
+    startActivity(nuevo)
+    if (this !is EventoCapitanActivity) finish()
+}
+
+fun AppCompatActivity.irAlEventoCapitan() {
+    if (this is EventoCapitanActivity) return
+    finish()
+}
+
+// Regresa al inicio del mesero y cierra las pantallas del capitán
+fun AppCompatActivity.volverAModoMesero() {
+    val intent = Intent(this, InicioMeseroActivity::class.java)
+    intent.flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+    intent.putExtra(EXTRA_CORREO, correoActual())
+    startActivity(intent)
+    finish()
+}
+
+fun AppCompatActivity.manejarMenuCapitan(item: MenuItem): Boolean {
+    return when (item.itemId) {
+        R.id.menu_cap_evento -> {
+            irAlEventoCapitan()
+            true
+        }
+        R.id.menu_cap_asistencias -> {
+            abrirSeccionCapitan(AsistenciasActivity::class.java)
+            true
+        }
+        R.id.menu_cap_avisos -> {
+            abrirSeccionCapitan(NotificacionesEventoActivity::class.java)
+            true
+        }
+        R.id.menu_cap_reportes -> {
+            abrirSeccionCapitan(ReportesCapitanActivity::class.java)
+            true
+        }
+        R.id.menu_cap_modo_mesero -> {
+            volverAModoMesero()
+            true
+        }
+        R.id.menu_cap_cerrar_sesion -> {
+            confirmarCerrarSesion()
             true
         }
         else -> false

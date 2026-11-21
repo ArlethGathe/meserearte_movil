@@ -15,21 +15,6 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-// estado: 0 = Pendiente, 1 = Asistencia, 2 = Retardo, 3 = Inasistencia
-private class RegistroAsistencia(val nombre: String, var estado: Int, var hora: String)
-
-// Se guarda fuera de la Activity para conservar el registro mientras la app está abierta
-private object DatosAsistencias {
-    val opciones = listOf("Pendiente", "Asistencia", "Retardo", "Inasistencia")
-
-    val lista = mutableListOf(
-        RegistroAsistencia("María López", 1, "17:40"),
-        RegistroAsistencia("Juan Pérez", 1, "17:48"),
-        RegistroAsistencia("Ana Torres", 0, ""),
-        RegistroAsistencia("Luis Gómez", 2, "18:10")
-    )
-}
-
 class AsistenciasActivity : AppCompatActivity() {
 
     private lateinit var barra: ProgressBar
@@ -39,7 +24,7 @@ class AsistenciasActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_asistencias)
         findViewById<View>(R.id.asistenciasRoot).ajustarBarrasDelSistema()
-        configurarBarraMesero(0)
+        configurarBarraCapitan(R.id.tabCapAsistencias)
 
         barra = findViewById(R.id.progresoAsistencias)
         resumen = findViewById(R.id.tvResumenAsistencias)
@@ -149,10 +134,10 @@ class AsistenciasActivity : AppCompatActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_mesero, menu)
+        menuInflater.inflate(R.menu.menu_capitan, menu)
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuMesero(item) || super.onOptionsItemSelected(item)
+        manejarMenuCapitan(item) || super.onOptionsItemSelected(item)
 }

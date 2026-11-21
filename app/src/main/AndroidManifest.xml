@@ -25,6 +25,31 @@
             android:name=".NotificacionesMeseroActivity"
             android:exported="false" />
 
+        <!-- Vista 14: Mi evento asignado (capitán) -->
+        <activity
+            android:name=".EventoCapitanActivity"
+            android:exported="false" />
+
+        <!-- Vista 16: Notificaciones del evento (capitán) -->
+        <activity
+            android:name=".NotificacionesEventoActivity"
+            android:exported="false" />
+
+        <!-- Vista 17: Reportes e historiales (capitán) -->
+        <activity
+            android:name=".ReportesCapitanActivity"
+            android:exported="false" />
+
+        <!-- Vista 6: Reportes e historiales (administrador) -->
+        <activity
+            android:name=".ReportesActivity"
+            android:exported="false" />
+
+        <!-- Vista 8: Reportes detallados (administrador) -->
+        <activity
+            android:name=".ReportesDetalleActivity"
+            android:exported="false" />
+
         <!-- Vista 13: Mi perfil (mesero) -->
         <activity
             android:name=".PerfilActivity"
