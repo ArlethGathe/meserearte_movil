@@ -37,8 +37,9 @@ class EventosAsignadosActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvEventoNombre).text = nombre
         findViewById<TextView>(R.id.tvEventoFecha).text = fecha
         findViewById<TextView>(R.id.tvEventoLugar).text = lugar
+        // El estado refleja la respuesta de disponibilidad del mesero
         findViewById<TextView>(R.id.tvEventoEstado)
-            .aplicarEstado(EstadoEvento.CONFIRMADA)
+            .aplicarEstado(conocido?.disponibilidad ?: EstadoEvento.CONFIRMADA)
 
         findViewById<Button>(R.id.btnComoLlegar).setOnClickListener {
             comoLlegar()

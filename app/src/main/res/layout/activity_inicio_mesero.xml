@@ -1,54 +1,222 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/inicioMeseroRoot" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@color/brown_dark">
+    android:id="@+id/inicioMeseroRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/brown_dark"
+    android:orientation="vertical">
+
     <include layout="@layout/include_barra_mesero" />
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
-        android:layout_weight="1" android:background="@color/cream">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:padding="18dp">
-            <TextView style="@style/Mesere.Title" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="Inicio del mesero" />
-            <TextView style="@style/Mesere.Subtitle" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="Tu próximo servicio y confirmaciones" />
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:layout_marginTop="16dp"
-                android:background="@drawable/bg_card" android:padding="16dp">
-                <TextView style="@style/Mesere.CardTitle" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="Próxima asignación" />
-                <TextView android:id="@+id/tvInicioProximo" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="Boda Ramírez" android:textSize="20sp"
-                    android:textStyle="bold" android:textColor="@color/burgundy" />
-                <TextView android:id="@+id/tvInicioFecha" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Fecha" />
-                <TextView android:id="@+id/tvInicioLugar" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Lugar" />
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:text="Disponibilidad pendiente" android:textColor="@color/warn_text" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/cream">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/Mesere.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Inicio del mesero" />
+
+            <TextView
+                android:id="@+id/tvInicioSaludo"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Tu próximo servicio y confirmaciones" />
+
+            <!-- Indicadores -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    style="@style/Mesere.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvIndDias"
+                        style="@style/Mesere.Indicator"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="—" />
+
+                    <TextView
+                        style="@style/Mesere.Subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Días al próximo evento" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/Mesere.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvIndAsignados"
+                        style="@style/Mesere.Indicator"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0" />
+
+                    <TextView
+                        style="@style/Mesere.Subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Eventos asignados" />
+                </LinearLayout>
+
+                <LinearLayout
+                    style="@style/Mesere.Card"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvIndPendientes"
+                        style="@style/Mesere.Indicator"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0" />
+
+                    <TextView
+                        style="@style/Mesere.Subtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Por confirmar" />
+                </LinearLayout>
+
             </LinearLayout>
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:layout_marginTop="14dp"
-                android:background="@drawable/bg_card" android:padding="16dp">
-                <TextView style="@style/Mesere.CardTitle" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="Confirmaciones de disponibilidad" />
-                <ProgressBar android:id="@+id/progresoConfirmaciones" style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent" android:layout_height="12dp"
-                    android:layout_marginTop="12dp" android:max="4" android:progress="2" />
-                <TextView android:id="@+id/tvConfirmaciones" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                    android:text="2 de 4 confirmaciones registradas" />
-                <TextView android:id="@+id/tvConteoEventos" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:text="4 eventos asignados · 2 pendientes"
-                    android:textColor="@color/text_secondary" />
+
+            <!-- Próxima asignación -->
+            <LinearLayout
+                style="@style/Mesere.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/Mesere.CardTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Próxima asignación" />
+
+                    <TextView
+                        android:id="@+id/tvInicioEstado"
+                        style="@style/Mesere.Chip.Pending"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Pendiente" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvInicioProximo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Sin eventos próximos"
+                    android:textColor="@color/burgundy"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvInicioFecha"
+                    style="@style/Mesere.Subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp" />
+
+                <TextView
+                    android:id="@+id/tvInicioLugar"
+                    style="@style/Mesere.Subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" />
+
             </LinearLayout>
-            <Button android:id="@+id/btnInicioDisponibilidad" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="18dp"
-                android:backgroundTint="@color/burgundy" android:textColor="@color/white"
-                android:textAllCaps="false" android:text="Confirmar disponibilidad" />
-            <Button android:id="@+id/btnInicioEventos" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:textAllCaps="false"
+
+            <!-- Progreso de confirmaciones -->
+            <LinearLayout
+                style="@style/Mesere.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Mesere.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Confirmaciones de disponibilidad" />
+
+                <ProgressBar
+                    android:id="@+id/progresoConfirmaciones"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="12dp"
+                    android:layout_marginTop="12dp"
+                    android:max="4"
+                    android:progress="0"
+                    android:progressBackgroundTint="@color/border"
+                    android:progressTint="@color/burgundy" />
+
+                <TextView
+                    android:id="@+id/tvConfirmaciones"
+                    style="@style/Mesere.Subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="0 de 0 confirmaciones registradas" />
+
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnInicioDisponibilidad"
+                style="@style/Mesere.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:text="Confirmar disponibilidad" />
+
+            <Button
+                android:id="@+id/btnInicioEventos"
+                style="@style/Mesere.Button.Outline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="8dp"
                 android:text="Ver mis eventos asignados" />
+
         </LinearLayout>
     </ScrollView>
+
 </LinearLayout>

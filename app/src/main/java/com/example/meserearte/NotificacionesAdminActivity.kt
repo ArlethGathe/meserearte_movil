@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -32,6 +33,10 @@ class NotificacionesAdminActivity : AppCompatActivity() {
     private lateinit var etTitulo: EditText
     private lateinit var etMensaje: EditText
 
+    // Últimos textos armados automáticamente (para no pisar lo que el usuario edite)
+    private var sugerenciaTitulo = ""
+    private var sugerenciaMensaje = ""
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_notificaciones_admin)
@@ -50,11 +55,57 @@ class NotificacionesAdminActivity : AppCompatActivity() {
         )
         spEvento.adapter = crearAdaptador(DatosEventos.lista.map { it.nombre })
 
+        // La opción elegida arma el título y el texto del aviso
+        val alElegir = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                parent: AdapterView<*>?, view: View?, position: Int, id: Long
+            ) {
+                rellenarSugerencia()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        spTipo.onItemSelectedListener = alElegir
+        spEvento.onItemSelectedListener = alElegir
+
         pedirPermisoDeNotificaciones()
 
         findViewById<Button>(R.id.btnEnviar).setOnClickListener {
             validarYConfirmar()
         }
+    }
+
+    // Arma un título y un mensaje según el tipo de aviso y el evento elegidos
+    private fun rellenarSugerencia() {
+        val evento = DatosEventos.lista.getOrNull(spEvento.selectedItemPosition) ?: return
+
+        val (titulo, mensaje) = when (spTipo.selectedItemPosition) {
+            0 -> Pair(
+                "Recordatorio: ${evento.nombre}",
+                "Presentarse 45 minutos antes de ${evento.nombre} " +
+                        "(${evento.fecha}) en ${evento.lugar}."
+            )
+            1 -> Pair(
+                "Cambio de horario: ${evento.nombre}",
+                "El horario de ${evento.nombre} cambió. " +
+                        "Nueva hora de inicio: ${Formato.hora(evento.inicio)}. " +
+                        "Lugar: ${evento.lugar}."
+            )
+            else -> Pair(
+                "Uniforme actualizado: ${evento.nombre}",
+                "Uniforme para ${evento.nombre}: camisa blanca y pantalón negro."
+            )
+        }
+
+        // Solo se reemplaza si el campo está vacío o conserva la sugerencia anterior
+        if (etTitulo.text.isBlank() || etTitulo.text.toString() == sugerenciaTitulo) {
+            etTitulo.setText(titulo)
+        }
+        if (etMensaje.text.isBlank() || etMensaje.text.toString() == sugerenciaMensaje) {
+            etMensaje.setText(mensaje)
+        }
+        sugerenciaTitulo = titulo
+        sugerenciaMensaje = mensaje
     }
 
     private fun crearAdaptador(opciones: List<String>): ArrayAdapter<String> {
@@ -120,6 +171,12 @@ class NotificacionesAdminActivity : AppCompatActivity() {
         val evento = DatosEventos.lista[spEvento.selectedItemPosition]
 
         Notificaciones.enviar(this, tipo, evento, titulo, mensaje)
+
+        // El aviso también queda en la bandeja de notificaciones del mesero
+        val ahora = System.currentTimeMillis()
+        Almacen.agregarAviso(
+            this, Aviso(ahora, tipo, evento.nombre, titulo, mensaje, ahora, false)
+        )
 
         etTitulo.text.clear()
         etMensaje.text.clear()

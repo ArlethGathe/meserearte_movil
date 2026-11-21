@@ -1,11 +1,9 @@
 package com.example.meserearte
 
-import android.os.Bundle
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
-import java.util.Calendar
-import java.util.Locale
-import java.text.SimpleDateFormat
+import android.content.DialogInterface
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -17,11 +15,13 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Calendar
 
 class EventosActivity : AppCompatActivity() {
 
     private lateinit var contenedor: LinearLayout
     private lateinit var tvSinResultados: TextView
+    private lateinit var etBuscar: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +33,7 @@ class EventosActivity : AppCompatActivity() {
 
         contenedor = findViewById(R.id.llEventos)
         tvSinResultados = findViewById(R.id.tvSinResultados)
+        etBuscar = findViewById(R.id.etBuscar)
 
         // Crear una tarjeta por cada evento
         for (evento in DatosEventos.gestion) {
@@ -40,7 +41,7 @@ class EventosActivity : AppCompatActivity() {
         }
 
         // La búsqueda filtra las tarjetas mientras se escribe
-        findViewById<EditText>(R.id.etBuscar).doAfterTextChanged { texto ->
+        etBuscar.doAfterTextChanged { texto ->
             filtrar(texto?.toString() ?: "")
         }
 
@@ -49,51 +50,85 @@ class EventosActivity : AppCompatActivity() {
         }
     }
 
-    // Formulario con los widgets DatePicker y TimePicker de la práctica.
+    // Formulario con los widgets DatePicker y TimePicker
     private fun mostrarDialogoNuevoEvento() {
         val vista = LayoutInflater.from(this).inflate(R.layout.dialogo_nuevo_evento, null)
         val campoNombre = vista.findViewById<EditText>(R.id.etNuevoEventoNombre)
         val campoLugar = vista.findViewById<EditText>(R.id.etNuevoEventoLugar)
         val botonFecha = vista.findViewById<Button>(R.id.btnElegirFecha)
         val botonHora = vista.findViewById<Button>(R.id.btnElegirHora)
-        var fecha = ""
-        var hora = ""
+
+        // Fecha y hora elegidas (se guardan como un solo instante)
+        val seleccion = Calendar.getInstance()
+        seleccion.set(Calendar.SECOND, 0)
+        seleccion.set(Calendar.MILLISECOND, 0)
+        var fechaElegida = false
+        var horaElegida = false
+
         botonFecha.setOnClickListener {
-            val hoy = Calendar.getInstance()
-            DatePickerDialog(this, { _, anio, mes, dia ->
-                val elegido = Calendar.getInstance().apply { set(anio, mes, dia) }
-                fecha = SimpleDateFormat("dd MMM yyyy", Locale("es", "MX")).format(elegido.time)
-                botonFecha.text = fecha
-            }, hoy.get(Calendar.YEAR), hoy.get(Calendar.MONTH), hoy.get(Calendar.DAY_OF_MONTH)).show()
+            val selector = DatePickerDialog(
+                this,
+                { _, anio, mes, dia ->
+                    seleccion.set(anio, mes, dia)
+                    fechaElegida = true
+                    botonFecha.text = "Fecha: ${Formato.fecha(seleccion.timeInMillis)}"
+                },
+                seleccion.get(Calendar.YEAR),
+                seleccion.get(Calendar.MONTH),
+                seleccion.get(Calendar.DAY_OF_MONTH)
+            )
+            // No se pueden programar eventos en fechas pasadas
+            selector.datePicker.minDate = System.currentTimeMillis() - 1000
+            selector.show()
         }
+
         botonHora.setOnClickListener {
-            val ahora = Calendar.getInstance()
-            TimePickerDialog(this, { _, h, m ->
-                hora = String.format(Locale.getDefault(), "%02d:%02d", h, m)
-                botonHora.text = hora
-            }, ahora.get(Calendar.HOUR_OF_DAY), ahora.get(Calendar.MINUTE), true).show()
+            TimePickerDialog(
+                this,
+                { _, hora, minuto ->
+                    seleccion.set(Calendar.HOUR_OF_DAY, hora)
+                    seleccion.set(Calendar.MINUTE, minuto)
+                    horaElegida = true
+                    botonHora.text = "Hora: ${Formato.hora(hora, minuto)}"
+                },
+                18, 0, true
+            ).show()
         }
+
         val dialogo = MaterialAlertDialogBuilder(this)
             .setTitle("Nuevo evento")
             .setView(vista)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Guardar", null)
             .create()
+
         dialogo.setOnShowListener {
-            dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialogo.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
                 val nombre = campoNombre.text.toString().trim()
                 val lugar = campoLugar.text.toString().trim()
-                if (nombre.isBlank()) { campoNombre.error = "Ingresa un nombre"; return@setOnClickListener }
-                if (lugar.isBlank()) { campoLugar.error = "Ingresa un lugar"; return@setOnClickListener }
-                if (fecha.isBlank() || hora.isBlank()) {
-                    mostrarSnackbar("Selecciona la fecha y la hora")
+
+                if (nombre.isEmpty()) {
+                    campoNombre.error = "Ingresa un nombre"
                     return@setOnClickListener
                 }
-                val nuevo = Evento(nombre, "$fecha · $hora", lugar, 0, EstadoEvento.PROGRAMADO)
+                if (lugar.isEmpty()) {
+                    campoLugar.error = "Ingresa un lugar"
+                    return@setOnClickListener
+                }
+                if (!fechaElegida || !horaElegida) {
+                    // El Snackbar queda detrás del cuadro; se avisa en los botones
+                    if (!fechaElegida) botonFecha.error = "Elige la fecha"
+                    if (!horaElegida) botonHora.error = "Elige la hora"
+                    return@setOnClickListener
+                }
+
+                val nuevo = Evento(
+                    nombre, seleccion.timeInMillis, lugar, 0, EstadoEvento.PROGRAMADO
+                )
                 DatosEventos.lista.add(nuevo)
+                etBuscar.setText("")
                 agregarTarjeta(nuevo)
                 filtrar("")
-                findViewById<EditText>(R.id.etBuscar).setText("")
                 dialogo.dismiss()
                 mostrarSnackbar("Evento programado correctamente")
             }
@@ -106,7 +141,7 @@ class EventosActivity : AppCompatActivity() {
         val tarjeta = LayoutInflater.from(this)
             .inflate(R.layout.item_evento, contenedor, false)
 
-        tarjeta.tag = evento.nombre
+        tarjeta.tag = evento
 
         tarjeta.findViewById<TextView>(R.id.tvNombre).text = evento.nombre
         tarjeta.findViewById<TextView>(R.id.tvFecha).text = evento.fecha
@@ -126,6 +161,7 @@ class EventosActivity : AppCompatActivity() {
         }
 
         contenedor.addView(tarjeta)
+        actualizarMensajeVacio()
     }
 
     // Alerta de confirmación antes de eliminar
@@ -138,14 +174,17 @@ class EventosActivity : AppCompatActivity() {
             .show()
     }
 
-    // Retira la tarjeta y ofrece deshacer con un Snackbar
+    // Retira la tarjeta y el evento, y ofrece deshacer con un Snackbar
     private fun eliminar(tarjeta: View) {
-        val posicion = contenedor.indexOfChild(tarjeta)
+        val evento = tarjeta.tag as Evento
+        val posicionTarjeta = contenedor.indexOfChild(tarjeta)
+        val posicionDato = DatosEventos.eliminar(evento)
         contenedor.removeView(tarjeta)
         actualizarMensajeVacio()
 
         mostrarSnackbar("Evento eliminado", "Deshacer") {
-            contenedor.addView(tarjeta, minOf(posicion, contenedor.childCount))
+            DatosEventos.restaurar(posicionDato, evento)
+            contenedor.addView(tarjeta, minOf(posicionTarjeta, contenedor.childCount))
             actualizarMensajeVacio()
         }
     }
@@ -155,7 +194,7 @@ class EventosActivity : AppCompatActivity() {
         val busqueda = texto.trim()
         for (i in 0 until contenedor.childCount) {
             val tarjeta = contenedor.getChildAt(i)
-            val nombre = tarjeta.tag as? String ?: ""
+            val nombre = (tarjeta.tag as? Evento)?.nombre ?: ""
             tarjeta.visibility =
                 if (nombre.contains(busqueda, ignoreCase = true)) View.VISIBLE
                 else View.GONE

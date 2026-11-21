@@ -14,3 +14,5 @@
 .cxx
 local.properties
 /.idea/
+# .idea en cualquier carpeta (incluida app/src/main/.idea)
+**/.idea/

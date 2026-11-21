@@ -1,6 +1,5 @@
 package com.example.meserearte
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -11,49 +10,73 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class InicioMeseroActivity : AppCompatActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_inicio_mesero)
         findViewById<View>(R.id.inicioMeseroRoot).ajustarBarrasDelSistema()
         configurarBarraMesero(R.id.tabInicio)
 
-        val evento = DatosEventos.buscar("Boda Ramírez") ?: DatosEventos.lista.first()
-        findViewById<TextView>(R.id.tvInicioProximo).text = evento.nombre
-        findViewById<TextView>(R.id.tvInicioFecha).text = evento.fecha
-        findViewById<TextView>(R.id.tvInicioLugar).text = evento.lugar
-        // Datos de muestra compartidos con el widget del escritorio.
-        ProximoEventoPrefs.guardar(this, evento)
-
         findViewById<Button>(R.id.btnInicioDisponibilidad).setOnClickListener {
-            startActivity(Intent(this, DisponibilidadActivity::class.java).apply {
-                putExtra(EXTRA_CORREO, intent.getStringExtra(EXTRA_CORREO) ?: "")
-            })
+            abrirSeccionMesero(DisponibilidadActivity::class.java)
         }
         findViewById<Button>(R.id.btnInicioEventos).setOnClickListener {
             abrirMisEventos()
         }
     }
 
+    // Se actualiza cada vez que el mesero regresa de confirmar su disponibilidad
     override fun onResume() {
         super.onResume()
-        val total = DatosEventos.lista.size
-        val registradas = DatosEventos.lista.count {
-            it.estado == EstadoEvento.CONFIRMADA || it.estado == EstadoEvento.NO_DISPONIBLE
+
+        // Guarda el próximo evento y actualiza el widget de pantalla de inicio
+        sincronizarWidget()
+
+        findViewById<TextView>(R.id.tvInicioSaludo).text =
+            "Hola, ${Almacen.nombrePerfil(this)}. Este es tu resumen"
+
+        val asignados = DatosEventos.asignadosAlMesero()
+        val pendientes = asignados.count { it.disponibilidad == EstadoEvento.PENDIENTE }
+        val respondidas = asignados.size - pendientes
+        val proximo = DatosEventos.proximoDelMesero()
+
+        findViewById<TextView>(R.id.tvIndAsignados).text = asignados.size.toString()
+        findViewById<TextView>(R.id.tvIndPendientes).text = pendientes.toString()
+
+        val tvProximo = findViewById<TextView>(R.id.tvInicioProximo)
+        val tvFecha = findViewById<TextView>(R.id.tvInicioFecha)
+        val tvLugar = findViewById<TextView>(R.id.tvInicioLugar)
+        val tvEstado = findViewById<TextView>(R.id.tvInicioEstado)
+
+        if (proximo == null) {
+            findViewById<TextView>(R.id.tvIndDias).text = "—"
+            tvProximo.text = "Sin eventos próximos"
+            tvFecha.text = ""
+            tvLugar.text = ""
+            tvEstado.visibility = View.GONE
+        } else {
+            findViewById<TextView>(R.id.tvIndDias).text =
+                Formato.diasHasta(proximo.inicio).coerceAtLeast(0).toString()
+            tvProximo.text = proximo.nombre
+            tvFecha.text = proximo.fecha
+            tvLugar.text = proximo.lugar
+            tvEstado.visibility = View.VISIBLE
+            tvEstado.aplicarEstado(proximo.disponibilidad ?: EstadoEvento.PENDIENTE)
         }
+
         findViewById<ProgressBar>(R.id.progresoConfirmaciones).apply {
-            max = total
-            progress = registradas
+            max = asignados.size.coerceAtLeast(1)
+            progress = respondidas
         }
         findViewById<TextView>(R.id.tvConfirmaciones).text =
-            "$registradas de $total confirmaciones registradas"
-        findViewById<TextView>(R.id.tvConteoEventos).text =
-            "$total eventos asignados · ${total - registradas} pendientes"
+            "$respondidas de ${asignados.size} confirmaciones registradas"
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_mesero, menu)
         return true
     }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean =
         manejarMenuMesero(item) || super.onOptionsItemSelected(item)
 }

@@ -63,6 +63,7 @@ fun Activity.avisarEnDesarrollo(seccion: String) {
 
 // Regresa a la pantalla de acceso y limpia la pila de pantallas
 fun Activity.cerrarSesion() {
+    Almacen.borrarSesion(this)
     val intent = Intent(this, LoginActivity::class.java)
     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
     startActivity(intent)
@@ -82,7 +83,7 @@ fun Activity.confirmarCerrarSesion() {
 // ---------- Barra superior, pestañas y menú del ADMINISTRADOR ----------
 
 private fun AppCompatActivity.correoActual(): String =
-    intent.getStringExtra(EXTRA_CORREO) ?: ""
+    intent.getStringExtra(EXTRA_CORREO) ?: Almacen.correoActual(this)
 
 // Resalta la pestaña de la pantalla actual
 private fun marcarPestanaActiva(tab: TextView) {
@@ -172,51 +173,65 @@ fun AppCompatActivity.configurarBarraMesero(tabActual: Int) {
     if (correo.isNotEmpty()) toolbar.subtitle = correo
 
     val pestanas = listOf(
-        R.id.tabInicio to "Inicio",
-        R.id.tabMisEventos to "Mis eventos",
-        R.id.tabDisponibilidad to "Disponibilidad",
-        R.id.tabNotificaciones to "Notificaciones"
+        R.id.tabInicio,
+        R.id.tabMisEventos,
+        R.id.tabDisponibilidad,
+        R.id.tabNotificaciones
     )
 
-    for ((id, nombre) in pestanas) {
+    for (id in pestanas) {
         val tab = findViewById<TextView>(id)
         if (id == tabActual) marcarPestanaActiva(tab)
 
         tab.setOnClickListener {
             when (id) {
+                R.id.tabInicio -> irAInicioMesero()
                 R.id.tabMisEventos -> abrirMisEventos()
-                R.id.tabInicio -> abrirInicioMesero()
-                R.id.tabDisponibilidad -> abrirDisponibilidad()
-                else -> avisarEnDesarrollo(nombre)
+                R.id.tabDisponibilidad ->
+                    abrirSeccionMesero(DisponibilidadActivity::class.java)
+                R.id.tabNotificaciones ->
+                    abrirSeccionMesero(NotificacionesMeseroActivity::class.java)
             }
         }
     }
 }
 
-fun AppCompatActivity.abrirInicioMesero() {
+// Intent explícito hacia otra sección del mesero.
+// Inicio queda en la pila; las demás secciones se reemplazan entre sí.
+fun AppCompatActivity.abrirSeccionMesero(
+    destino: Class<*>,
+    configurar: Intent.() -> Unit = {}
+) {
+    if (this.javaClass == destino) return
+    val nuevo = Intent(this, destino)
+    nuevo.putExtra(EXTRA_CORREO, correoActual())
+    nuevo.configurar()
+    startActivity(nuevo)
+    if (this !is InicioMeseroActivity) finish()
+}
+
+fun AppCompatActivity.irAInicioMesero() {
     if (this is InicioMeseroActivity) return
-    val intent = Intent(this, InicioMeseroActivity::class.java)
-    intent.putExtra(EXTRA_CORREO, correoActual())
-    startActivity(intent)
+    // Si la pantalla se abrió desde un widget o una notificación no hay Inicio debajo
+    if (isTaskRoot) {
+        val intent = Intent(this, InicioMeseroActivity::class.java)
+        intent.putExtra(EXTRA_CORREO, correoActual())
+        startActivity(intent)
+    }
+    finish()
 }
 
-// Intent explícito hacia Eventos asignados con nombre, fecha y lugar
+// Eventos asignados con nombre, fecha y lugar del próximo evento del mesero
 fun AppCompatActivity.abrirMisEventos() {
-    if (this is EventosAsignadosActivity) return
-    val evento = DatosEventos.buscar("Boda Ramírez") ?: DatosEventos.lista.first()
-    val intent = Intent(this, EventosAsignadosActivity::class.java)
-    intent.putExtra(EXTRA_CORREO, correoActual())
-    intent.putExtra(EXTRA_EVENTO, evento.nombre)
-    intent.putExtra(EXTRA_FECHA, evento.fecha)
-    intent.putExtra(EXTRA_LUGAR, evento.lugar)
-    startActivity(intent)
-}
-
-fun AppCompatActivity.abrirDisponibilidad() {
-    if (this is DisponibilidadActivity) return
-    val intent = Intent(this, DisponibilidadActivity::class.java)
-    intent.putExtra(EXTRA_CORREO, correoActual())
-    startActivity(intent)
+    val evento = DatosEventos.proximoDelMesero()
+        ?: DatosEventos.asignadosAlMesero().firstOrNull()
+    abrirSeccionMesero(EventosAsignadosActivity::class.java) {
+        if (evento != null) {
+            putExtra(EXTRA_EVENTO, evento.nombre)
+            putExtra(EXTRA_FECHA, evento.fecha)
+            putExtra(EXTRA_LUGAR, evento.lugar)
+        }
+    }
 }
 
 fun AppCompatActivity.manejarMenuMesero(item: MenuItem): Boolean {
@@ -225,24 +240,28 @@ fun AppCompatActivity.manejarMenuMesero(item: MenuItem): Boolean {
             confirmarCerrarSesion()
             true
         }
-        R.id.menu_mesero_capitan -> {
-            startActivity(Intent(this, AsistenciasActivity::class.java).apply {
-                putExtra(EXTRA_CORREO, correoActual())
-            })
-            true
-        }
         R.id.menu_mesero_inicio -> {
-            abrirInicioMesero()
+            irAInicioMesero()
             true
         }
         R.id.menu_mesero_mis_eventos -> {
             abrirMisEventos()
             true
         }
-        R.id.menu_mesero_inicio,
-        R.id.menu_mesero_notificaciones,
+        R.id.menu_mesero_disponibilidad -> {
+            abrirSeccionMesero(DisponibilidadActivity::class.java)
+            true
+        }
+        R.id.menu_mesero_notificaciones -> {
+            abrirSeccionMesero(NotificacionesMeseroActivity::class.java)
+            true
+        }
         R.id.menu_mesero_perfil -> {
-            avisarEnDesarrollo(item.title.toString())
+            abrirSeccionMesero(PerfilActivity::class.java)
+            true
+        }
+        R.id.menu_mesero_capitan -> {
+            abrirSeccionMesero(AsistenciasActivity::class.java)
             true
         }
         else -> false

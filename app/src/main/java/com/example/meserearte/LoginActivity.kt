@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.util.Patterns
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.RadioGroup
 import android.widget.TextView
@@ -12,6 +13,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 
 class LoginActivity : AppCompatActivity() {
+
+    companion object {
+        private const val ROL_ADMIN = "administrador"
+        private const val ROL_MESERO = "mesero"
+    }
 
     // Resultado de la pantalla de registro: devuelve el correo capturado
     private val registroLauncher = registerForActivityResult(
@@ -24,8 +30,26 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
+    // Abre la pantalla principal del rol y cierra el inicio de sesión
+    private fun abrirInicio(rol: String, correo: String) {
+        val destino = if (rol == ROL_ADMIN) PanelAdminActivity::class.java
+        else InicioMeseroActivity::class.java
+
+        val intent = Intent(this, destino)
+        intent.putExtra(EXTRA_CORREO, correo)
+        startActivity(intent)
+        finish()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Si el usuario pidió recordar su sesión, entra directamente
+        val recordada = Almacen.sesionRecordada(this)
+        if (recordada != null) {
+            abrirInicio(recordada.second, recordada.first)
+            return
+        }
 
         // Conectar la pantalla XML
         setContentView(R.layout.activity_login)
@@ -35,6 +59,7 @@ class LoginActivity : AppCompatActivity() {
         val rgRol = findViewById<RadioGroup>(R.id.rgRol)
         val etCorreo = findViewById<EditText>(R.id.etCorreo)
         val etContrasena = findViewById<EditText>(R.id.etContrasena)
+        val cbRecordar = findViewById<CheckBox>(R.id.cbRecordar)
 
         val btnAdmin = findViewById<Button>(R.id.btnEntrarAdmin)
         val btnMesero = findViewById<Button>(R.id.btnEntrarMesero)
@@ -54,7 +79,7 @@ class LoginActivity : AppCompatActivity() {
         }
 
         // Validar correo y contraseña
-        fun validarAcceso(destino: Class<*>) {
+        fun validarAcceso(rol: String) {
 
             val correo = etCorreo.text.toString().trim()
             val contrasena = etContrasena.text.toString()
@@ -73,20 +98,19 @@ class LoginActivity : AppCompatActivity() {
                 return
             }
 
-            // Datos válidos: intent explícito enviando el correo
-            val intent = Intent(this, destino)
-            intent.putExtra(EXTRA_CORREO, correo)
-            startActivity(intent)
+            // Datos válidos: guardar la sesión y abrir la pantalla del rol
+            Almacen.guardarSesion(this, correo, rol, cbRecordar.isChecked)
+            abrirInicio(rol, correo)
         }
 
         // Acceso del administrador
         btnAdmin.setOnClickListener {
-            validarAcceso(PanelAdminActivity::class.java)
+            validarAcceso(ROL_ADMIN)
         }
 
         // Acceso del mesero
         btnMesero.setOnClickListener {
-            validarAcceso(InicioMeseroActivity::class.java)
+            validarAcceso(ROL_MESERO)
         }
 
         // Abrir el registro esperando un resultado

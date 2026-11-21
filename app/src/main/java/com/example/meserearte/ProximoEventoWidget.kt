@@ -6,87 +6,99 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
-import java.util.Calendar
-import java.util.Locale
 
+// Datos que la aplicación deja guardados para que los lea el widget
+data class ProximoEvento(val nombre: String, val inicio: Long, val lugar: String)
+
+// SharedPreferences del widget: la app escribe y el widget solo lee
 object ProximoEventoPrefs {
     private const val PREFERENCIAS = "widget_proximo_evento"
 
-    fun guardar(context: Context, evento: Evento) {
-        context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE).edit()
-            .putString("nombre", evento.nombre)
-            .putString("fecha", evento.fecha)
-            .putString("lugar", evento.lugar)
-            .apply()
+    fun guardar(context: Context, evento: Evento?) {
+        val editor = context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE).edit()
+        if (evento == null) {
+            editor.clear()
+        } else {
+            editor.putString("nombre", evento.nombre)
+                .putLong("inicio", evento.inicio)
+                .putString("lugar", evento.lugar)
+        }
+        editor.apply()
         ProximoEventoWidget.actualizarTodos(context)
     }
 
-    fun leer(context: Context): Triple<String, String, String> {
+    fun leer(context: Context): ProximoEvento? {
         val pref = context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)
-        return Triple(
-            pref.getString("nombre", "Abre MesereArte para ver tus eventos") ?: "",
-            pref.getString("fecha", "") ?: "",
+        val nombre = pref.getString("nombre", null) ?: return null
+        return ProximoEvento(
+            nombre,
+            pref.getLong("inicio", 0L),
             pref.getString("lugar", "") ?: ""
         )
     }
+}
 
-    // Parseo sencillo de las fechas de los eventos de ejemplo (dd MMM yyyy · HH:mm).
-    fun diasRestantes(fecha: String): String {
-        val partes = Regex("(\\d{1,2})\\s+(\\p{L}+)\\s+(\\d{4})").find(fecha)
-            ?.destructured ?: return ""
-        val meses = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
-        val mes = meses.indexOf(partes.component2().take(3).lowercase(Locale.ROOT))
-        if (mes < 0) return ""
-        val inicio = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }
-        val destino = Calendar.getInstance().apply {
-            set(partes.component3().toInt(), mes, partes.component1().toInt(), 0, 0, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val dias = (destino.timeInMillis - inicio.timeInMillis) / 86_400_000L
-        return when {
-            dias < 0 -> "Evento pasado"
-            dias == 0L -> "¡Hoy!"
-            dias == 1L -> "Mañana"
-            else -> "En $dias días"
-        }
-    }
+// Calcula el próximo evento del mesero, lo guarda y actualiza el widget al instante
+fun Context.sincronizarWidget() {
+    ProximoEventoPrefs.guardar(this, DatosEventos.proximoDelMesero())
 }
 
 class ProximoEventoWidget : AppWidgetProvider() {
+
+    // Se llama al agregar el widget y cada 30 minutos (updatePeriodMillis)
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         actualizar(context, manager, ids)
     }
 
     companion object {
+
         fun actualizarTodos(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, ProximoEventoWidget::class.java))
+            val ids = manager.getAppWidgetIds(
+                ComponentName(context, ProximoEventoWidget::class.java)
+            )
             actualizar(context, manager, ids)
         }
 
         private fun actualizar(context: Context, manager: AppWidgetManager, ids: IntArray) {
-            val (nombre, fecha, lugar) = ProximoEventoPrefs.leer(context)
-            ids.forEach { id ->
+            val proximo = ProximoEventoPrefs.leer(context)
+
+            for (id in ids) {
                 val vistas = RemoteViews(context.packageName, R.layout.widget_proximo_evento)
-                vistas.setTextViewText(R.id.widgetNombre, nombre)
-                vistas.setTextViewText(R.id.widgetFecha, fecha)
-                vistas.setTextViewText(R.id.widgetLugar, lugar)
-                vistas.setTextViewText(R.id.widgetDias, ProximoEventoPrefs.diasRestantes(fecha))
+
+                if (proximo == null) {
+                    vistas.setTextViewText(R.id.widgetNombre, "Sin eventos próximos")
+                    vistas.setTextViewText(R.id.widgetFecha, "Abre MesereArte para actualizar")
+                    vistas.setTextViewText(R.id.widgetLugar, "")
+                    vistas.setViewVisibility(R.id.widgetDias, View.GONE)
+                } else {
+                    // Los días restantes se calculan cada vez que se dibuja
+                    vistas.setTextViewText(R.id.widgetNombre, proximo.nombre)
+                    vistas.setTextViewText(
+                        R.id.widgetFecha,
+                        "${Formato.fechaNumerica(proximo.inicio)} · ${Formato.hora(proximo.inicio)}"
+                    )
+                    vistas.setTextViewText(R.id.widgetLugar, proximo.lugar)
+                    vistas.setTextViewText(
+                        R.id.widgetDias,
+                        Formato.textoDias(Formato.diasHasta(proximo.inicio))
+                    )
+                    vistas.setViewVisibility(R.id.widgetDias, View.VISIBLE)
+                }
+
+                // Al tocar el widget se abre Eventos asignados (PendingIntent)
                 val abrir = Intent(context, EventosAsignadosActivity::class.java).apply {
-                    putExtra(EXTRA_EVENTO, nombre)
-                    putExtra(EXTRA_FECHA, fecha)
-                    putExtra(EXTRA_LUGAR, lugar)
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    if (proximo != null) putExtra(EXTRA_EVENTO, proximo.nombre)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 }
                 val pendiente = PendingIntent.getActivity(
                     context, id, abrir,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 vistas.setOnClickPendingIntent(R.id.widgetRoot, pendiente)
+
                 manager.updateAppWidget(id, vistas)
             }
         }

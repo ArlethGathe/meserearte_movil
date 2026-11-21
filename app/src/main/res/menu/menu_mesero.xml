@@ -11,6 +11,10 @@
         android:title="@string/menu_mis_eventos"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_mesero_disponibilidad"
+        android:title="@string/menu_disponibilidad"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_mesero_notificaciones"
         android:title="@string/menu_notificaciones"
         app:showAsAction="never" />

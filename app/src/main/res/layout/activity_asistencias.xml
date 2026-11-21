@@ -11,14 +11,20 @@
             <TextView style="@style/Mesere.Title" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="Registro de asistencias" />
             <TextView style="@style/Mesere.Subtitle" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="Modo demostración de capitán" />
+                android:layout_height="wrap_content" android:id="@+id/tvAsistenciasEvento"
+                android:text="Modo demostración de capitán" />
             <ProgressBar android:id="@+id/progresoAsistencias" style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent" android:layout_height="12dp"
-                android:layout_marginTop="16dp" android:max="4" />
+                android:layout_marginTop="16dp" android:max="4"
+                android:progressBackgroundTint="@color/border" android:progressTint="@color/burgundy" />
             <TextView android:id="@+id/tvResumenAsistencias" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:padding="10dp" android:text="0 de 4 registrados" />
             <LinearLayout android:id="@+id/contenedorAsistencias" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:orientation="vertical" />
+            <Button android:id="@+id/btnGuardarAsistencias" style="@style/Mesere.Button.Primary"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:layout_marginBottom="8dp"
+                android:text="Guardar registro" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

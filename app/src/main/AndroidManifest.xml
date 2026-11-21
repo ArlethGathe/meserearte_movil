@@ -20,6 +20,16 @@
         <activity android:name=".InicioMeseroActivity" android:exported="false" />
         <activity android:name=".AsistenciasActivity" android:exported="false" />
 
+        <!-- Vista 12: Notificaciones del mesero -->
+        <activity
+            android:name=".NotificacionesMeseroActivity"
+            android:exported="false" />
+
+        <!-- Vista 13: Mi perfil (mesero) -->
+        <activity
+            android:name=".PerfilActivity"
+            android:exported="false" />
+
         <!-- Vista 10: Eventos asignados (mesero) -->
         <activity
             android:name=".EventosAsignadosActivity"
