@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/salasRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/brown_dark"
+    android:orientation="vertical">
+
+    <include layout="@layout/include_barra_admin" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/cream">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                style="@style/Mesere.Title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Mis salas" />
+
+            <TextView
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Comparte el código de tu sala para que tus meseros se registren" />
+
+            <Button
+                android:id="@+id/btnNuevaSala"
+                style="@style/Mesere.Button.Tan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="+ Nueva sala" />
+
+            <!-- Tarjetas de sala (se agregan desde Kotlin) -->
+            <LinearLayout
+                android:id="@+id/llSalas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tvSalasVacio"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="Cargando salas…" />
+
+        </LinearLayout>
+    </ScrollView>
+
+</LinearLayout>

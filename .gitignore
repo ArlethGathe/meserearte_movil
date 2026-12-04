@@ -16,3 +16,9 @@ local.properties
 /.idea/
 # .idea en cualquier carpeta (incluida app/src/main/.idea)
 **/.idea/
+
+# Firebase: configuración local y depuración de reglas
+.firebase/
+firestore-debug.log
+firebase-debug.log
+functions/node_modules/

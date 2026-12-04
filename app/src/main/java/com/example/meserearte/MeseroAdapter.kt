@@ -11,8 +11,7 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 class MeseroAdapter(
     private val alCambiar: (Mesero, Boolean) -> Unit,
     private val alVer: (Mesero) -> Unit,
-    private val alEditar: (Mesero) -> Unit,
-    private val alEliminar: (Mesero) -> Unit
+    private val alEditar: (Mesero) -> Unit
 ) : RecyclerView.Adapter<MeseroAdapter.MeseroViewHolder>() {
 
     private val elementos = mutableListOf<Mesero>()
@@ -20,7 +19,7 @@ class MeseroAdapter(
     fun actualizar(nuevos: List<Mesero>) {
         elementos.clear()
         elementos.addAll(nuevos)
-        notifyDataSetChanged() // Lista pequeña de demostración.
+        notifyDataSetChanged()
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MeseroViewHolder {
@@ -33,8 +32,8 @@ class MeseroAdapter(
 
     override fun onBindViewHolder(holder: MeseroViewHolder, position: Int) {
         val mesero = elementos[position]
-        holder.nombre.text = mesero.nombre
-        holder.sala.text = "Sala: ${mesero.sala}"
+        holder.nombre.text = mesero.nombreCompleto
+        holder.sala.text = "${mesero.correo} · ${mesero.telefono.ifEmpty { "sin teléfono" }}"
         holder.eventos.text = "Eventos participados: ${mesero.eventos}"
         holder.estado.text = if (mesero.activo) "Activo" else "Inactivo"
         holder.interruptor.setOnCheckedChangeListener(null)
@@ -44,7 +43,8 @@ class MeseroAdapter(
         }
         holder.ver.setOnClickListener { alVer(mesero) }
         holder.editar.setOnClickListener { alEditar(mesero) }
-        holder.eliminar.setOnClickListener { alEliminar(mesero) }
+        // Las cuentas no se borran desde la app: se desactivan con el interruptor
+        holder.eliminar.visibility = View.GONE
     }
 
     class MeseroViewHolder(vista: View) : RecyclerView.ViewHolder(vista) {

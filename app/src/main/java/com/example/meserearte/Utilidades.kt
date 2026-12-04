@@ -17,13 +17,16 @@ const val EXTRA_CORREO = "correo_usuario"
 const val EXTRA_EVENTO = "evento_nombre"
 const val EXTRA_FECHA = "evento_fecha"
 const val EXTRA_LUGAR = "evento_lugar"
+const val EXTRA_EVENTO_ID = "evento_id"
 
 // ---------- Estados de un evento ----------
 enum class EstadoEvento(val texto: String, val fondo: Int, val colorTexto: Int) {
     PENDIENTE("Pendiente", R.drawable.bg_chip_pending, R.color.warn_text),
     PROGRAMADO("Programado", R.drawable.bg_chip_pending, R.color.warn_text),
     CONFIRMADA("Confirmada", R.drawable.bg_chip_confirmed, R.color.ok_text),
-    NO_DISPONIBLE("No disponible", R.drawable.bg_chip_cancelled, R.color.bad_text)
+    NO_DISPONIBLE("No disponible", R.drawable.bg_chip_cancelled, R.color.bad_text),
+    FINALIZADO("Finalizado", R.drawable.bg_chip_confirmed, R.color.ok_text),
+    SIN_CAPITAN("Requiere capitán", R.drawable.bg_chip_cancelled, R.color.bad_text)
 }
 
 // Cambia el texto y los colores de una etiqueta de estado
@@ -55,15 +58,31 @@ fun Activity.mostrarSnackbar(
     return snackbar
 }
 
+// Android 13 o superior: pide el permiso para mostrar los avisos que llegan
+fun Activity.pedirPermisoNotificaciones() {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            this, android.Manifest.permission.POST_NOTIFICATIONS
+        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+    ) {
+        androidx.core.app.ActivityCompat.requestPermissions(
+            this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 7
+        )
+    }
+}
+
 fun Activity.avisarEnDesarrollo(seccion: String) {
     mostrarSnackbar("$seccion: vista en desarrollo")
 }
 
 // ---------- Cerrar sesión ----------
 
-// Regresa a la pantalla de acceso y limpia la pila de pantallas
+// Cierra la sesión de Firebase, detiene los avisos y regresa al acceso
 fun Activity.cerrarSesion() {
+    Notificaciones.detener()
+    Repositorio.cerrarSesion()
     Almacen.borrarSesion(this)
+    ProximoEventoPrefs.guardar(this, null)
     val intent = Intent(this, LoginActivity::class.java)
     intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
     startActivity(intent)
@@ -83,7 +102,7 @@ fun Activity.confirmarCerrarSesion() {
 // ---------- Barra superior, pestañas y menú del ADMINISTRADOR ----------
 
 private fun AppCompatActivity.correoActual(): String =
-    intent.getStringExtra(EXTRA_CORREO) ?: Almacen.correoActual(this)
+    Sesion.usuario?.correo ?: intent.getStringExtra(EXTRA_CORREO) ?: ""
 
 // Resalta la pestaña de la pantalla actual
 private fun marcarPestanaActiva(tab: TextView) {
@@ -118,6 +137,8 @@ fun AppCompatActivity.configurarBarraAdmin(tabActual: Int) {
                 R.id.tabEventos -> abrirSeccionAdmin(EventosActivity::class.java)
                 R.id.tabReportes -> abrirSeccionAdmin(ReportesActivity::class.java)
                 R.id.tabUsuarios -> abrirSeccionAdmin(UsuariosActivity::class.java)
+                R.id.tabSalas -> abrirSeccionAdmin(SalasActivity::class.java)
+                R.id.tabAsignaciones -> abrirSeccionAdmin(AsignacionesActivity::class.java)
                 else -> avisarEnDesarrollo(nombre)
             }
         }
@@ -160,9 +181,12 @@ fun AppCompatActivity.manejarMenuAdmin(item: MenuItem): Boolean {
             abrirSeccionAdmin(NotificacionesAdminActivity::class.java)
             true
         }
-        R.id.menu_admin_salas,
+        R.id.menu_admin_salas -> {
+            abrirSeccionAdmin(SalasActivity::class.java)
+            true
+        }
         R.id.menu_admin_asignaciones -> {
-            avisarEnDesarrollo(item.title.toString())
+            abrirSeccionAdmin(AsignacionesActivity::class.java)
             true
         }
         else -> false
@@ -227,16 +251,13 @@ fun AppCompatActivity.irAInicioMesero() {
     finish()
 }
 
-// Eventos asignados con nombre, fecha y lugar del próximo evento del mesero
+// Eventos asignados: abre el próximo evento del mesero (la pantalla permite
+// cambiar a cualquiera de sus eventos)
 fun AppCompatActivity.abrirMisEventos() {
     val evento = DatosEventos.proximoDelMesero()
-        ?: DatosEventos.asignadosAlMesero().firstOrNull()
+        ?: DatosEventos.asignadosAlMesero().lastOrNull()
     abrirSeccionMesero(EventosAsignadosActivity::class.java) {
-        if (evento != null) {
-            putExtra(EXTRA_EVENTO, evento.nombre)
-            putExtra(EXTRA_FECHA, evento.fecha)
-            putExtra(EXTRA_LUGAR, evento.lugar)
-        }
+        if (evento != null) putExtra(EXTRA_EVENTO_ID, evento.id)
     }
 }
 

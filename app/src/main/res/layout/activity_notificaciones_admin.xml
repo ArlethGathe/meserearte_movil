@@ -87,7 +87,7 @@
                 style="@style/Mesere.Input"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Todos los meseros asignados" />
+                android:text="Equipo del evento seleccionado" />
 
             <!-- Mensaje -->
             <TextView
@@ -114,6 +114,68 @@
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="8dp"
                 android:text="Enviar notificación" />
+
+            <!-- Alertas recibidas: disponibilidad, capitán requerido, reportes -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/tvAvisosAdminTitulo"
+                    style="@style/Mesere.CardTitle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Alertas recibidas" />
+
+                <Button
+                    android:id="@+id/btnAdminMarcarLeidas"
+                    style="@style/Mesere.Button.Outline"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Marcar leídas" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/llAvisosAdmin"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tvAvisosAdminVacio"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="No tienes alertas" />
+
+            <!-- Historial de mensajes enviados -->
+            <TextView
+                style="@style/Mesere.CardTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="Historial de mensajes enviados" />
+
+            <LinearLayout
+                android:id="@+id/llEnviadosAdmin"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/tvEnviadosAdminVacio"
+                style="@style/Mesere.Subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="16dp"
+                android:text="Aún no has enviado mensajes" />
 
         </LinearLayout>
     </ScrollView>

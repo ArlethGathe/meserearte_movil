@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/eventosRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -22,17 +23,19 @@
             android:padding="16dp">
 
             <TextView
+                android:id="@+id/tvEventosTitulo"
                 style="@style/Mesere.Title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Gestión de eventos" />
 
             <TextView
+                android:id="@+id/tvEventosSubtitulo"
                 style="@style/Mesere.Subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="Consulta, busca y elimina eventos de tu sala" />
+                android:text="Crea, consulta, edita y elimina los eventos de tu sala" />
 
             <!-- Búsqueda y alta -->
             <LinearLayout
@@ -61,6 +64,46 @@
                     android:text="+ Nuevo evento" />
 
             </LinearLayout>
+
+            <!-- Filtro por estado del evento -->
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/chipFiltroEventos"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:checkedChip="@id/chipEvTodos"
+                app:selectionRequired="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipEvTodos"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Todos" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipEvProgramados"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Programados" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipEvConfirmados"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Confirmados" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipEvFinalizados"
+                    style="@style/Widget.MaterialComponents.Chip.Choice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Finalizados" />
+            </com.google.android.material.chip.ChipGroup>
 
             <!-- Tarjetas de evento (se agregan desde Kotlin) -->
             <LinearLayout

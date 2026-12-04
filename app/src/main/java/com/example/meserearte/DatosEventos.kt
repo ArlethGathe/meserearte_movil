@@ -1,66 +1,134 @@
 package com.example.meserearte
 
-// Datos de ejemplo de los eventos (se conectarán a una base de datos después)
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentSnapshot
+import java.util.Date
+
+// Evento almacenado en Firestore: salas/{salaId}/eventos/{id}
 //
-// estado:         estado del evento para el administrador (Gestión de eventos)
-// disponibilidad: respuesta del mesero; solo tiene valor en los eventos
-//                 que están asignados al mesero que usa la aplicación
+// personal:   uid de los meseros asignados
+// nombres:    uid -> nombre visible (para no consultar cada perfil)
+// respuestas: uid -> Pendiente | Confirmado | No disponible
+// capitanUid: capitán designado SOLO para este evento ("" si no hay)
 data class Evento(
-    val nombre: String,
-    val inicio: Long,
-    val lugar: String,
-    val meseros: Int,
-    var estado: EstadoEvento,
-    var disponibilidad: EstadoEvento? = null
+    val id: String = "",
+    val salaId: String = "",
+    val nombre: String = "",
+    val tipo: String = "",
+    val inicio: Long = 0L,
+    val fin: Long = 0L,
+    val lugar: String = "",
+    val uniforme: String = "",
+    val invitados: Int = 0,
+    val requeridos: Int = 0,
+    val observaciones: String = "",
+    val personal: List<String> = emptyList(),
+    val nombres: Map<String, String> = emptyMap(),
+    val respuestas: Map<String, String> = emptyMap(),
+    val capitanUid: String = "",
+    val requiereCapitan: Boolean = false
 ) {
     val fecha: String get() = Formato.fechaHora(inicio)
-}
+    val horario: String get() = "${Formato.fecha(inicio)} · ${Formato.hora(inicio)} – ${Formato.hora(fin)}"
+    val meseros: Int get() = personal.size
+    val capitanNombre: String get() = nombres[capitanUid] ?: ""
 
-object DatosEventos {
+    // Estado para el administrador (Programado, Confirmado o Finalizado)
+    val estado: EstadoEvento
+        get() = when (Reglas.estadoEvento(fin, personal, capitanUid, respuestas, System.currentTimeMillis())) {
+            "Finalizado" -> EstadoEvento.FINALIZADO
+            "Confirmado" -> EstadoEvento.CONFIRMADA
+            else -> EstadoEvento.PROGRAMADO
+        }
 
-    // Todos los eventos conocidos por la aplicación
-    val lista = mutableListOf(
-        Evento("Boda Hernández & Ruiz", Formato.crear(2026, 11, 8, 18, 0),
-            "Hacienda Santa Elena", 8, EstadoEvento.CONFIRMADA,
-            EstadoEvento.PENDIENTE),
-        Evento("XV años Valentina", Formato.crear(2026, 11, 14, 19, 0),
-            "Salón Terraza Real", 6, EstadoEvento.PENDIENTE),
-        Evento("Graduación ESCOM", Formato.crear(2026, 11, 28, 10, 0),
-            "Auditorio ESCOM, IPN Zacatenco", 10, EstadoEvento.CONFIRMADA,
-            EstadoEvento.CONFIRMADA),
-        Evento("Boda Ramírez", Formato.crear(2026, 11, 15, 17, 0),
-            "Jardín Los Encinos", 8, EstadoEvento.PENDIENTE,
-            EstadoEvento.PENDIENTE),
-        Evento("Evento Corporativo ABC", Formato.crear(2026, 11, 22, 8, 0),
-            "Hotel Fiesta Americana Reforma", 5, EstadoEvento.PENDIENTE,
-            EstadoEvento.CONFIRMADA)
+    val finalizado: Boolean get() = fin < System.currentTimeMillis()
+
+    // Respuesta de un mesero concreto
+    fun disponibilidadDe(uid: String): EstadoEvento? {
+        if (uid !in personal) return null
+        return when (respuestas[uid]) {
+            Reglas.RESP_CONFIRMADO -> EstadoEvento.CONFIRMADA
+            Reglas.RESP_NO_DISPONIBLE -> EstadoEvento.NO_DISPONIBLE
+            else -> EstadoEvento.PENDIENTE
+        }
+    }
+
+    // Respuesta del usuario que tiene la sesión abierta
+    val disponibilidad: EstadoEvento? get() = disponibilidadDe(Sesion.uid)
+
+    fun aMapa(): Map<String, Any> = mapOf(
+        "nombre" to nombre,
+        "tipo" to tipo,
+        "inicio" to Timestamp(Date(inicio)),
+        "fin" to Timestamp(Date(fin)),
+        "lugar" to lugar,
+        "uniforme" to uniforme,
+        "invitados" to invitados,
+        "requeridos" to requeridos,
+        "observaciones" to observaciones,
+        "personal" to personal,
+        "nombres" to nombres,
+        "respuestas" to respuestas,
+        "capitanUid" to capitanUid,
+        "requiereCapitan" to requiereCapitan
     )
 
-    // Eventos que se muestran en Gestión de eventos (Vista 4)
-    val gestion: List<Evento> get() = lista
+    companion object {
+        @Suppress("UNCHECKED_CAST")
+        fun desde(doc: DocumentSnapshot, salaId: String): Evento = Evento(
+            id = doc.id,
+            salaId = salaId,
+            nombre = doc.getString("nombre") ?: "",
+            tipo = doc.getString("tipo") ?: "",
+            inicio = doc.getTimestamp("inicio")?.toDate()?.time ?: 0L,
+            fin = doc.getTimestamp("fin")?.toDate()?.time ?: 0L,
+            lugar = doc.getString("lugar") ?: "",
+            uniforme = doc.getString("uniforme") ?: "",
+            invitados = doc.getLong("invitados")?.toInt() ?: 0,
+            requeridos = doc.getLong("requeridos")?.toInt() ?: 0,
+            observaciones = doc.getString("observaciones") ?: "",
+            personal = (doc.get("personal") as? List<String>) ?: emptyList(),
+            nombres = (doc.get("nombres") as? Map<String, String>) ?: emptyMap(),
+            respuestas = (doc.get("respuestas") as? Map<String, String>) ?: emptyMap(),
+            capitanUid = doc.getString("capitanUid") ?: "",
+            requiereCapitan = doc.getBoolean("requiereCapitan") ?: false
+        )
+    }
+}
 
-    fun buscar(nombre: String): Evento? = lista.firstOrNull { it.nombre == nombre }
+// Copia en memoria de los últimos eventos leídos de Firestore. La usan el widget,
+// los menús y las pantallas que reciben solo el id del evento.
+object DatosEventos {
 
-    // Devuelve la posición que tenía para poder restaurarlo con "Deshacer"
-    fun eliminar(evento: Evento): Int {
-        val posicion = lista.indexOf(evento)
-        if (posicion >= 0) lista.removeAt(posicion)
-        return posicion
+    val lista = mutableListOf<Evento>()
+
+    fun reemplazar(eventos: List<Evento>) {
+        lista.clear()
+        lista.addAll(eventos.sortedBy { it.inicio })
     }
 
-    fun restaurar(posicion: Int, evento: Evento) {
-        lista.add(posicion.coerceIn(0, lista.size), evento)
+    fun actualizar(evento: Evento) {
+        val i = lista.indexOfFirst { it.id == evento.id }
+        if (i >= 0) lista[i] = evento else lista.add(evento)
+        lista.sortBy { it.inicio }
     }
 
-    // Eventos asignados al mesero, ordenados por fecha
+    fun buscar(id: String?): Evento? = lista.firstOrNull { it.id == id }
+
+    // Eventos asignados al mesero con sesión, ordenados por fecha
     fun asignadosAlMesero(): List<Evento> =
-        lista.filter { it.disponibilidad != null }.sortedBy { it.inicio }
+        lista.filter { Sesion.uid in it.personal }.sortedBy { it.inicio }
 
     // Siguiente evento del mesero que no haya marcado como no disponible
     fun proximoDelMesero(): Evento? {
-        val hoy = Formato.inicioDeHoy()
+        val ahora = System.currentTimeMillis()
         return asignadosAlMesero().firstOrNull {
-            it.disponibilidad != EstadoEvento.NO_DISPONIBLE && it.inicio >= hoy
+            it.disponibilidad != EstadoEvento.NO_DISPONIBLE && it.fin >= ahora
         }
     }
+
+    // Eventos en los que el mesero con sesión es capitán
+    fun comoCapitan(): List<Evento> =
+        lista.filter { it.capitanUid == Sesion.uid && Sesion.uid.isNotEmpty() }
+            .sortedBy { it.inicio }
 }

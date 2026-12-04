@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Firebase Authentication y Cloud Firestore -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Android 13 o superior: permiso para mostrar notificaciones -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -14,6 +17,29 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MesereArte">
+
+        <!-- Gestión de salas, asignaciones y detalle de evento (administrador) -->
+        <activity android:name=".SalasActivity" android:exported="false" />
+        <activity android:name=".AsignacionesActivity" android:exported="false" />
+        <activity android:name=".EventoDetalleActivity" android:exported="false" />
+
+        <!-- Notificaciones push (Firebase Cloud Messaging) -->
+        <service
+            android:name=".MesereArteMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="recordatorios_eventos" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/burgundy" />
 
         <!-- Widgets: vistas nuevas -->
         <activity android:name=".UsuariosActivity" android:exported="false" />

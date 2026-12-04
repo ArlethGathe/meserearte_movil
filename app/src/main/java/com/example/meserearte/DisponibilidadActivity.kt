@@ -10,34 +10,53 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+// Vista 11: el mesero confirma o rechaza cada evento asignado.
+// La respuesta se guarda en Firestore mediante una transacción y avisa al
+// administrador; si el mesero era capitán y no está disponible, deja de serlo.
 class DisponibilidadActivity : AppCompatActivity() {
+
+    private lateinit var contenedor: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_disponibilidad)
         findViewById<View>(R.id.disponibilidadRoot).ajustarBarrasDelSistema()
-
-        // Barra superior, pestañas y correo del mesero
         configurarBarraMesero(R.id.tabDisponibilidad)
+        contenedor = findViewById(R.id.llDisponibilidad)
 
-        val correo = intent.getStringExtra(EXTRA_CORREO) ?: ""
-        if (correo.isNotEmpty()) {
+        requerirSesion(Reglas.ROL_MESERO) { usuario ->
             findViewById<TextView>(R.id.tvBienvenidaMesero).text =
-                "Hola, $correo. Indica si puedes asistir a cada evento"
-        }
-
-        // Una tarjeta por cada evento asignado, con el estado que ya tenía
-        val contenedor = findViewById<LinearLayout>(R.id.llDisponibilidad)
-        for (evento in DatosEventos.asignadosAlMesero()) {
-            agregarTarjeta(contenedor, evento)
+                "Hola, ${usuario.nombre}. Indica si puedes asistir a cada evento"
+            cargar()
         }
     }
 
-    private fun agregarTarjeta(contenedor: LinearLayout, evento: Evento) {
+    private fun cargar() {
+        Repositorio.misEventos { r ->
+            r.onFailure { mostrarSnackbar(it.mensaje()) }
+            r.onSuccess {
+                sincronizarWidget()
+                contenedor.removeAllViews()
+                val proximos = DatosEventos.asignadosAlMesero().filter { !it.finalizado }
+                for (evento in proximos) agregarTarjeta(evento)
+                if (proximos.isEmpty()) {
+                    val vacio = TextView(this)
+                    vacio.text = "No tienes eventos próximos por confirmar"
+                    vacio.setTextColor(getColor(R.color.text_secondary))
+                    vacio.setPadding(0, 48, 0, 0)
+                    vacio.gravity = android.view.Gravity.CENTER
+                    contenedor.addView(vacio)
+                }
+            }
+        }
+    }
+
+    private fun agregarTarjeta(evento: Evento) {
         val tarjeta = layoutInflater.inflate(R.layout.item_disponibilidad, contenedor, false)
 
-        tarjeta.findViewById<TextView>(R.id.tvDispNombre).text = evento.nombre
-        tarjeta.findViewById<TextView>(R.id.tvDispFecha).text = evento.fecha
+        val capitan = if (evento.capitanUid == Sesion.uid) " · Eres capitán" else ""
+        tarjeta.findViewById<TextView>(R.id.tvDispNombre).text = evento.nombre + capitan
+        tarjeta.findViewById<TextView>(R.id.tvDispFecha).text = evento.horario
         tarjeta.findViewById<TextView>(R.id.tvDispLugar).text = evento.lugar
 
         val estado = tarjeta.findViewById<TextView>(R.id.tvDispEstado)
@@ -46,29 +65,28 @@ class DisponibilidadActivity : AppCompatActivity() {
 
         pintar(evento, estado, btnSi, btnNo)
 
-        // Disponible: cambia la etiqueta y permite deshacer
         btnSi.setOnClickListener {
-            val anterior = evento.disponibilidad
-            cambiar(evento, EstadoEvento.CONFIRMADA, estado, btnSi, btnNo)
-
-            mostrarSnackbar("Disponibilidad confirmada: ${evento.nombre}", "Deshacer") {
-                cambiar(evento, anterior, estado, btnSi, btnNo)
-            }
+            MaterialAlertDialogBuilder(this)
+                .setTitle("Confirmar disponibilidad")
+                .setMessage("¿Confirmas que asistirás a ${evento.nombre}? Después no podrás cambiar tu respuesta desde la app.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Confirmar") { _, _ ->
+                    responder(evento, Reglas.RESP_CONFIRMADO, estado, btnSi, btnNo)
+                }
+                .show()
         }
 
         // No disponible: pide confirmación con una alerta
         btnNo.setOnClickListener {
+            val extra = if (evento.capitanUid == Sesion.uid)
+                "\n\nEres el capitán: dejarás de serlo y se avisará al administrador para asignar a otro."
+            else ""
             MaterialAlertDialogBuilder(this)
                 .setTitle("No disponible")
-                .setMessage("¿Confirmas que no estarás disponible para este evento?")
+                .setMessage("¿Confirmas que no estarás disponible para ${evento.nombre}?$extra")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Confirmar") { _, _ ->
-                    val anterior = evento.disponibilidad
-                    cambiar(evento, EstadoEvento.NO_DISPONIBLE, estado, btnSi, btnNo)
-
-                    mostrarSnackbar("Marcaste no disponible: ${evento.nombre}", "Deshacer") {
-                        cambiar(evento, anterior, estado, btnSi, btnNo)
-                    }
+                    responder(evento, Reglas.RESP_NO_DISPONIBLE, estado, btnSi, btnNo)
                 }
                 .show()
         }
@@ -76,34 +94,42 @@ class DisponibilidadActivity : AppCompatActivity() {
         contenedor.addView(tarjeta)
     }
 
-    // Guarda la respuesta, repinta la tarjeta y actualiza el widget de inmediato
-    private fun cambiar(
-        evento: Evento,
-        nuevo: EstadoEvento?,
-        estado: TextView,
-        btnSi: Button,
-        btnNo: Button
+    private fun responder(
+        evento: Evento, respuesta: String, estado: TextView, btnSi: Button, btnNo: Button
     ) {
-        evento.disponibilidad = nuevo
-        pintar(evento, estado, btnSi, btnNo)
-        sincronizarWidget()
+        btnSi.isEnabled = false
+        btnNo.isEnabled = false
+        Repositorio.responderDisponibilidad(evento, respuesta) { r ->
+            btnSi.isEnabled = true
+            btnNo.isEnabled = true
+            r.onSuccess { actualizado ->
+                pintar(actualizado, estado, btnSi, btnNo)
+                sincronizarWidget()
+                mostrarSnackbar(
+                    if (respuesta == Reglas.RESP_CONFIRMADO) "Disponibilidad confirmada: ${evento.nombre}"
+                    else "Marcaste no disponible: ${evento.nombre}. Se avisó al administrador"
+                )
+            }.onFailure {
+                mostrarSnackbar(it.mensaje())
+                cargar()
+            }
+        }
     }
 
-    // Etiqueta de estado y botones según la respuesta actual
+    // Etiqueta de estado y botones según la respuesta actual (una sola respuesta)
     private fun pintar(evento: Evento, estado: TextView, btnSi: Button, btnNo: Button) {
         val actual = evento.disponibilidad ?: EstadoEvento.PENDIENTE
         estado.aplicarEstado(actual)
-        btnSi.visibility = if (actual == EstadoEvento.CONFIRMADA) View.GONE else View.VISIBLE
-        btnNo.visibility = if (actual == EstadoEvento.NO_DISPONIBLE) View.GONE else View.VISIBLE
+        val pendiente = actual == EstadoEvento.PENDIENTE
+        btnSi.visibility = if (pendiente) View.VISIBLE else View.GONE
+        btnNo.visibility = if (pendiente) View.VISIBLE else View.GONE
     }
 
-    // Inflar el menú del mesero
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_mesero, menu)
         return true
     }
 
-    // Atender las opciones del menú
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return if (manejarMenuMesero(item)) true
         else super.onOptionsItemSelected(item)

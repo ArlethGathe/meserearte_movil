@@ -28,14 +28,20 @@ fun TextView.aplicarChipAsistencia(estado: Int) {
 }
 
 // Tarjetas del historial de eventos (Vistas 6 y 17)
-fun Activity.llenarHistorial(contenedor: LinearLayout, items: List<HistorialEvento>) {
+fun Activity.llenarHistorial(
+    contenedor: LinearLayout,
+    items: List<HistorialEvento>,
+    todasIncidencias: List<Incidencia>,
+    alTocar: ((HistorialEvento) -> Unit)? = null
+) {
     contenedor.removeAllViews()
     for (e in items) {
         val v = layoutInflater.inflate(R.layout.item_historial, contenedor, false)
-        val incidencias = DatosReportes.incidenciasDe(e.nombre)
+        val incidencias = DatosReportes.incidenciasDe(e.eventoId, todasIncidencias)
 
         v.findViewById<TextView>(R.id.tvHistNombre).text = e.nombre
-        v.findViewById<TextView>(R.id.tvHistPorcentaje).text = "${e.porcentaje}%"
+        v.findViewById<TextView>(R.id.tvHistPorcentaje).text =
+            if (e.conReporte) "${e.porcentaje}%" else "Sin reporte"
         v.findViewById<TextView>(R.id.tvHistFecha).text = "${e.fecha} · ${e.lugar}"
         v.findViewById<TextView>(R.id.tvHistCapitan).text = "Capitán: ${e.capitan}"
         v.findViewById<ProgressBar>(R.id.pbHistAsistencia).progress = e.porcentaje
@@ -47,6 +53,7 @@ fun Activity.llenarHistorial(contenedor: LinearLayout, items: List<HistorialEven
             1 -> "1 incidencia reportada"
             else -> "$incidencias incidencias reportadas"
         }
+        if (alTocar != null) v.setOnClickListener { alTocar(e) }
         contenedor.addView(v)
     }
 }
@@ -100,8 +107,14 @@ fun Activity.llenarIncidencias(contenedor: LinearLayout, lista: List<Incidencia>
     }
 }
 
-// Formulario para registrar una incidencia (lo usan administrador y capitán)
-fun Activity.mostrarDialogoIncidencia(reportadaPor: String, alGuardar: () -> Unit) {
+// Formulario para registrar una incidencia (lo usan administrador y capitán).
+// Solo se listan eventos con personal; el mesero se elige del equipo del evento.
+fun Activity.mostrarDialogoIncidencia(eventos: List<Evento>, alGuardar: () -> Unit) {
+    val conEquipo = eventos.filter { it.personal.isNotEmpty() }
+    if (conEquipo.isEmpty()) {
+        mostrarSnackbar("No hay eventos con personal asignado")
+        return
+    }
     val vista = layoutInflater.inflate(R.layout.dialogo_incidencia, null)
     val spEvento = vista.findViewById<Spinner>(R.id.spIncEvento)
     val spMesero = vista.findViewById<Spinner>(R.id.spIncMesero)
@@ -114,11 +127,21 @@ fun Activity.mostrarDialogoIncidencia(reportadaPor: String, alGuardar: () -> Uni
         return a
     }
 
-    val eventos = DatosReportes.nombresEventos()
-    val meseros = DatosAsistencias.lista.map { it.nombre }
-    spEvento.adapter = adaptador(eventos)
-    spMesero.adapter = adaptador(meseros)
+    var equipo = listOf<String>()
+    fun cargarEquipo(e: Evento) {
+        equipo = e.personal.sortedBy { e.nombres[it] ?: "" }
+        spMesero.adapter = adaptador(equipo.map { e.nombres[it] ?: "Mesero" })
+    }
+
+    spEvento.adapter = adaptador(conEquipo.map { "${it.nombre} (${Formato.fecha(it.inicio)})" })
     spGravedad.adapter = adaptador(DatosReportes.gravedades)
+    cargarEquipo(conEquipo.first())
+    spEvento.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+        override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+            cargarEquipo(conEquipo[pos])
+        }
+    }
 
     val dialogo = MaterialAlertDialogBuilder(this)
         .setTitle("Registrar incidencia")
@@ -128,22 +151,29 @@ fun Activity.mostrarDialogoIncidencia(reportadaPor: String, alGuardar: () -> Uni
         .create()
 
     dialogo.setOnShowListener {
-        dialogo.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+        val boton = dialogo.getButton(DialogInterface.BUTTON_POSITIVE)
+        boton.setOnClickListener {
             val descripcion = etDescripcion.text.toString().trim()
             if (descripcion.isEmpty()) {
                 etDescripcion.error = "Describe lo ocurrido"
                 return@setOnClickListener
             }
-            DatosReportes.agregarIncidencia(
-                eventos[spEvento.selectedItemPosition],
-                meseros[spMesero.selectedItemPosition],
-                descripcion,
-                DatosReportes.gravedades[spGravedad.selectedItemPosition],
-                reportadaPor
-            )
-            dialogo.dismiss()
-            alGuardar()
-            mostrarSnackbar("Incidencia registrada")
+            val evento = conEquipo[spEvento.selectedItemPosition]
+            val mesero = equipo.getOrNull(spMesero.selectedItemPosition) ?: return@setOnClickListener
+            boton.isEnabled = false
+            Repositorio.registrarIncidencia(
+                evento, mesero, descripcion,
+                DatosReportes.gravedades[spGravedad.selectedItemPosition]
+            ) { r ->
+                boton.isEnabled = true
+                r.onSuccess {
+                    dialogo.dismiss()
+                    alGuardar()
+                    mostrarSnackbar("Incidencia registrada")
+                }.onFailure {
+                    android.widget.Toast.makeText(this, it.mensaje(), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
     dialogo.show()
@@ -174,5 +204,23 @@ fun Activity.abrirMapa(lugar: String) {
         } catch (e2: ActivityNotFoundException) {
             mostrarSnackbar("No hay una aplicación de mapas instalada")
         }
+    }
+}
+
+// Lista de avisos dentro de un ScrollView (misma tarjeta que AvisoAdapter)
+fun Activity.llenarAvisos(contenedor: LinearLayout, avisos: List<Aviso>, alTocar: ((Aviso) -> Unit)? = null) {
+    contenedor.removeAllViews()
+    for (aviso in avisos) {
+        val v = layoutInflater.inflate(R.layout.item_aviso, contenedor, false)
+        v.findViewById<TextView>(R.id.tvAvisoTitulo).text = aviso.titulo
+        v.findViewById<TextView>(R.id.tvAvisoMensaje).text = aviso.mensaje
+        v.findViewById<TextView>(R.id.tvAvisoMeta).text = listOf(
+            aviso.evento, Formato.fechaHora(aviso.fecha)
+        ).filter { it.isNotEmpty() }.joinToString(" · ")
+        v.findViewById<TextView>(R.id.tvAvisoTipo).text = aviso.tipo
+        v.findViewById<View>(R.id.vAvisoPunto).visibility = if (aviso.leido) View.INVISIBLE else View.VISIBLE
+        v.findViewById<TextView>(R.id.tvAvisoTitulo).alpha = if (aviso.leido) 0.65f else 1f
+        if (alTocar != null) v.setOnClickListener { alTocar(aviso) }
+        contenedor.addView(v)
     }
 }

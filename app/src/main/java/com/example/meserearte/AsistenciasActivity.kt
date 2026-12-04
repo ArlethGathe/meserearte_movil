@@ -15,10 +15,19 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+// Registro de asistencias, retardos e inasistencias (capitán).
+// Solo se habilita el día del evento y mientras el reporte final no se envíe.
 class AsistenciasActivity : AppCompatActivity() {
 
     private lateinit var barra: ProgressBar
     private lateinit var resumen: TextView
+    private lateinit var contenedor: LinearLayout
+    private lateinit var btnGuardar: Button
+
+    private var evento: Evento? = null
+    private var registros = listOf<RegistroAsistencia>()
+    private var editable = false
+    private var hayCambios = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,19 +37,53 @@ class AsistenciasActivity : AppCompatActivity() {
 
         barra = findViewById(R.id.progresoAsistencias)
         resumen = findViewById(R.id.tvResumenAsistencias)
+        contenedor = findViewById(R.id.contenedorAsistencias)
+        btnGuardar = findViewById(R.id.btnGuardarAsistencias)
 
-        val evento = DatosEventos.proximoDelMesero() ?: DatosEventos.lista.first()
-        findViewById<TextView>(R.id.tvAsistenciasEvento).text =
-            "${evento.nombre} · Capitán: María López"
-
-        val contenedor = findViewById<LinearLayout>(R.id.contenedorAsistencias)
-        for (registro in DatosAsistencias.lista) {
-            agregarTarjeta(contenedor, registro)
+        btnGuardar.setOnClickListener { confirmarGuardado() }
+        findViewById<TextView>(R.id.tvAsistenciasEvento).setOnClickListener {
+            if (hayCambios) mostrarSnackbar("Guarda los cambios antes de cambiar de evento")
+            else conEventoCapitan { _, lista -> elegirEventoCapitan(lista) { cargar(it) } }
         }
-        actualizarResumen()
 
-        findViewById<Button>(R.id.btnGuardarAsistencias).setOnClickListener {
-            confirmarGuardado()
+        conEventoCapitan { e, _ -> cargar(e) }
+    }
+
+    private fun cargar(e: Evento) {
+        evento = e
+        hayCambios = false
+        Repositorio.obtenerReporte(e) { rr ->
+            val enviado = rr.getOrNull()?.enviadoFinal == true
+            val habilitada = Reglas.asistenciaHabilitada(e.inicio, e.fin, System.currentTimeMillis())
+            editable = habilitada && !enviado
+
+            findViewById<TextView>(R.id.tvAsistenciasEvento).text = buildString {
+                append("${e.nombre} · Capitán: ${Sesion.nombre}")
+                when {
+                    enviado -> append("\nReporte enviado: el registro ya no se puede modificar")
+                    !habilitada && e.inicio > System.currentTimeMillis() ->
+                        append("\nEl registro se habilita el día del evento (${Formato.fecha(e.inicio)})")
+                    !habilitada -> append("\nEl día del evento ya pasó: solo consulta")
+                }
+            }
+            btnGuardar.isEnabled = editable
+
+            Repositorio.asistencias(e) { r ->
+                r.onFailure { mostrarSnackbar(it.mensaje()) }
+                r.onSuccess { lista ->
+                    registros = lista
+                    contenedor.removeAllViews()
+                    for (registro in lista) agregarTarjeta(registro)
+                    if (lista.isEmpty()) {
+                        val vacio = TextView(this)
+                        vacio.text = "Ningún mesero ha confirmado su asistencia a este evento"
+                        vacio.setTextColor(getColor(R.color.text_secondary))
+                        vacio.setPadding(0, 32, 0, 0)
+                        contenedor.addView(vacio)
+                    }
+                    actualizarResumen()
+                }
+            }
         }
     }
 
@@ -50,52 +93,50 @@ class AsistenciasActivity : AppCompatActivity() {
         else -> "Llegada: ${registro.hora}"
     }
 
-    private fun agregarTarjeta(contenedor: LinearLayout, registro: RegistroAsistencia) {
+    private fun agregarTarjeta(registro: RegistroAsistencia) {
         val tarjeta = layoutInflater.inflate(R.layout.item_asistencia, contenedor, false)
 
         tarjeta.findViewById<TextView>(R.id.tvAsistenciaNombre).text = registro.nombre
         val tvHora = tarjeta.findViewById<TextView>(R.id.tvAsistenciaHora)
         tvHora.text = textoHora(registro)
 
-        // Spinner con el estado de asistencia
         val spinner = tarjeta.findViewById<Spinner>(R.id.spEstadoAsistencia)
         spinner.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, DatosAsistencias.opciones
         )
         spinner.setSelection(registro.estado, false)
+        spinner.isEnabled = editable
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
 
-            override fun onItemSelected(
-                parent: AdapterView<*>?, view: View?, position: Int, id: Long
-            ) {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (position == registro.estado) return
                 registro.estado = position
-
+                hayCambios = true
                 // Al registrar asistencia o retardo se toma la hora actual
                 if ((position == 1 || position == 2) && registro.hora.isEmpty()) {
                     registro.hora = Formato.horaActual()
                 }
+                if (position == 0 || position == 3) registro.hora = ""
                 tvHora.text = textoHora(registro)
                 actualizarResumen()
-                mostrarSnackbar("${registro.nombre}: ${DatosAsistencias.opciones[position]}")
             }
         }
 
         // TimePicker para corregir la hora de llegada
-        tarjeta.findViewById<Button>(R.id.btnCambiarHora).setOnClickListener {
+        val botonHora = tarjeta.findViewById<Button>(R.id.btnCambiarHora)
+        botonHora.isEnabled = editable
+        botonHora.setOnClickListener {
             val partes = registro.hora.split(":")
             val horaInicial = partes.getOrNull(0)?.toIntOrNull() ?: 18
             val minutoInicial = partes.getOrNull(1)?.toIntOrNull() ?: 0
-
             TimePickerDialog(this, { _, h, m ->
                 registro.hora = Formato.hora(h, m)
-
-                // Si aún no tenía asistencia registrada, se marca como Asistencia
                 if (registro.estado == 0 || registro.estado == 3) {
                     registro.estado = 1
                     spinner.setSelection(1, false)
                 }
+                hayCambios = true
                 tvHora.text = textoHora(registro)
                 actualizarResumen()
             }, horaInicial, minutoInicial, true).show()
@@ -105,21 +146,19 @@ class AsistenciasActivity : AppCompatActivity() {
     }
 
     private fun actualizarResumen() {
-        val lista = DatosAsistencias.lista
-        val registrados = lista.count { it.estado != 0 }
-        val asistencias = lista.count { it.estado == 1 }
-        val retardos = lista.count { it.estado == 2 }
-        val inasistencias = lista.count { it.estado == 3 }
-
-        barra.max = lista.size
+        val registrados = registros.count { it.estado != 0 }
+        barra.max = registros.size.coerceAtLeast(1)
         barra.progress = registrados
-        resumen.text = "$registrados de ${lista.size} registrados · " +
-                "$asistencias asistencias · $retardos retardos · " +
-                "$inasistencias inasistencias"
+        resumen.text = "$registrados de ${registros.size} registrados · " +
+                "${registros.count { it.estado == 1 }} asistencias · " +
+                "${registros.count { it.estado == 2 }} retardos · " +
+                "${registros.count { it.estado == 3 }} inasistencias"
     }
 
     private fun confirmarGuardado() {
-        val pendientes = DatosAsistencias.lista.count { it.estado == 0 }
+        val e = evento ?: return
+        if (registros.isEmpty()) { mostrarSnackbar("No hay meseros confirmados"); return }
+        val pendientes = registros.count { it.estado == 0 }
         val aviso = if (pendientes == 0) "Se guardará el registro completo del evento."
         else "Quedan $pendientes meseros sin registrar. ¿Guardar de todos modos?"
 
@@ -128,7 +167,14 @@ class AsistenciasActivity : AppCompatActivity() {
             .setMessage(aviso)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Guardar") { _, _ ->
-                mostrarSnackbar("Registro de asistencias guardado")
+                btnGuardar.isEnabled = false
+                Repositorio.guardarAsistencias(e, registros) { r ->
+                    btnGuardar.isEnabled = editable
+                    r.onSuccess {
+                        hayCambios = false
+                        mostrarSnackbar("Registro de asistencias guardado")
+                    }.onFailure { mostrarSnackbar(it.mensaje()) }
+                }
             }
             .show()
     }

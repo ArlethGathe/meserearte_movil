@@ -1,22 +1,47 @@
 package com.example.meserearte
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
+import com.google.firebase.firestore.DocumentSnapshot
 
-// Aviso de la bandeja de notificaciones del mesero
+// Aviso de la bandeja de notificaciones: salas/{s}/notificaciones/{id}
+// Se guarda un documento por destinatario para controlar leído / no leído.
 data class Aviso(
-    val id: Long,
+    val id: String,
     val tipo: String,
+    val eventoId: String,
     val evento: String,
     val titulo: String,
     val mensaje: String,
     val fecha: Long,
-    val leido: Boolean
-)
+    val leido: Boolean,
+    val remitenteUid: String = "",
+    val remitente: String = "",
+    val destinatarioUid: String = "",
+    val destinatario: String = ""
+) {
+    companion object {
+        fun desde(doc: DocumentSnapshot) = Aviso(
+            id = doc.id,
+            tipo = doc.getString("tipo") ?: "",
+            eventoId = doc.getString("eventoId") ?: "",
+            evento = doc.getString("eventoNombre") ?: "",
+            titulo = doc.getString("titulo") ?: "",
+            mensaje = doc.getString("mensaje") ?: "",
+            // serverTimestamp() es nulo hasta que el servidor confirma la escritura
+            fecha = doc.getTimestamp("fecha")?.toDate()?.time ?: System.currentTimeMillis(),
+            leido = doc.getBoolean("leido") ?: false,
+            remitenteUid = doc.getString("remitenteUid") ?: "",
+            remitente = doc.getString("remitenteNombre") ?: "",
+            destinatarioUid = doc.getString("destinatarioUid") ?: "",
+            destinatario = doc.getString("destinatarioNombre") ?: ""
+        )
+    }
+}
 
-// Preferencias compartidas (SharedPreferences): sesión, perfil y avisos
+// Preferencias locales (SharedPreferences). Ya NO guardan datos del negocio:
+// eventos, avisos y perfiles viven en Firestore. Aquí solo quedan opciones
+// del dispositivo. La sesión la protege Firebase Authentication (token cifrado
+// gestionado por el SDK); nunca se guarda la contraseña.
 object Almacen {
 
     private const val PREFS = "mesereart_prefs"
@@ -24,137 +49,43 @@ object Almacen {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // ---------- Sesión ----------
-
-    fun guardarSesion(context: Context, correo: String, rol: String, recordar: Boolean) {
-        prefs(context).edit()
-            .putString("correo", correo)
-            .putString("rol", rol)
-            .putBoolean("recordar", recordar)
-            .apply()
+    // «Recordar mi sesión»: si es falso, la sesión de Firebase se cierra al
+    // volver a abrir la aplicación.
+    fun guardarRecordar(context: Context, recordar: Boolean) {
+        prefs(context).edit().putBoolean("recordar", recordar).apply()
     }
 
-    // Devuelve (correo, rol) solo si el usuario marcó «Recordar mi sesión»
-    fun sesionRecordada(context: Context): Pair<String, String>? {
-        val p = prefs(context)
-        if (!p.getBoolean("recordar", false)) return null
-        val correo = p.getString("correo", null) ?: return null
-        val rol = p.getString("rol", null) ?: return null
-        return Pair(correo, rol)
+    fun recordarSesion(context: Context): Boolean =
+        prefs(context).getBoolean("recordar", false)
+
+    // Último correo usado, para autollenar el inicio de sesión
+    fun guardarUltimoCorreo(context: Context, correo: String) {
+        prefs(context).edit().putString("ultimo_correo", correo).apply()
     }
 
-    fun correoActual(context: Context): String =
-        prefs(context).getString("correo", "") ?: ""
+    fun ultimoCorreo(context: Context): String =
+        prefs(context).getString("ultimo_correo", "") ?: ""
+
+    // Ids de avisos que ya se mostraron como notificación del sistema
+    fun avisoYaMostrado(context: Context, id: String): Boolean =
+        prefs(context).getStringSet("avisos_mostrados", emptySet())?.contains(id) == true
+
+    fun marcarAvisoMostrado(context: Context, id: String) {
+        val actuales = prefs(context).getStringSet("avisos_mostrados", emptySet()) ?: emptySet()
+        // Se conservan solo los últimos 200 para no crecer sin límite
+        val nuevos = (actuales.toList().takeLast(199) + id).toSet()
+        prefs(context).edit().putStringSet("avisos_mostrados", nuevos).apply()
+    }
 
     fun borrarSesion(context: Context) {
         prefs(context).edit()
+            .remove("recordar")
+            .remove("avisos_mostrados")
             .remove("correo")
             .remove("rol")
-            .remove("recordar")
+            .remove("perfil_nombre")
+            .remove("avisos")
+            .remove("avisos_inicializados")
             .apply()
-    }
-
-    // ---------- Perfil del mesero ----------
-
-    fun nombrePerfil(context: Context): String {
-        val guardado = prefs(context).getString("perfil_nombre", null)
-        if (!guardado.isNullOrBlank()) return guardado
-        // Nombre por defecto: la parte del correo antes de la arroba
-        val base = correoActual(context).substringBefore("@")
-        return if (base.isBlank()) "Mesero"
-        else base.replaceFirstChar { it.uppercase() }
-    }
-
-    fun guardarNombrePerfil(context: Context, nombre: String) {
-        prefs(context).edit().putString("perfil_nombre", nombre).apply()
-    }
-
-    fun recordatoriosActivos(context: Context): Boolean =
-        prefs(context).getBoolean("perfil_recordatorios", true)
-
-    fun guardarRecordatorios(context: Context, activos: Boolean) {
-        prefs(context).edit().putBoolean("perfil_recordatorios", activos).apply()
-    }
-
-    // ---------- Bandeja de avisos del mesero ----------
-
-    fun leerAvisos(context: Context): List<Aviso> {
-        val p = prefs(context)
-
-        // La primera vez se cargan dos avisos de ejemplo
-        if (!p.getBoolean("avisos_inicializados", false)) {
-            val ahora = System.currentTimeMillis()
-            val ejemplo = listOf(
-                Aviso(
-                    ahora - 2 * 3_600_000L, "Recordatorio", "Boda Hernández & Ruiz",
-                    "Recordatorio: Boda Hernández & Ruiz",
-                    "Presentarse 45 minutos antes en Hacienda Santa Elena.",
-                    ahora - 2 * 3_600_000L, false
-                ),
-                Aviso(
-                    ahora - 26 * 3_600_000L, "Uniforme actualizado", "Graduación ESCOM",
-                    "Uniforme actualizado: Graduación ESCOM",
-                    "Camisa blanca y pantalón negro.",
-                    ahora - 26 * 3_600_000L, false
-                )
-            )
-            escribirAvisos(context, ejemplo)
-            p.edit().putBoolean("avisos_inicializados", true).apply()
-            return ejemplo
-        }
-
-        return try {
-            val arreglo = JSONArray(p.getString("avisos", "[]"))
-            val resultado = mutableListOf<Aviso>()
-            for (i in 0 until arreglo.length()) {
-                val o = arreglo.getJSONObject(i)
-                resultado.add(
-                    Aviso(
-                        o.getLong("id"),
-                        o.optString("tipo"),
-                        o.optString("evento"),
-                        o.optString("titulo"),
-                        o.optString("mensaje"),
-                        o.getLong("fecha"),
-                        o.optBoolean("leido", false)
-                    )
-                )
-            }
-            resultado.sortedByDescending { it.fecha }
-        } catch (e: JSONException) {
-            emptyList()
-        }
-    }
-
-    private fun escribirAvisos(context: Context, avisos: List<Aviso>) {
-        val arreglo = JSONArray()
-        for (a in avisos) {
-            arreglo.put(
-                JSONObject()
-                    .put("id", a.id)
-                    .put("tipo", a.tipo)
-                    .put("evento", a.evento)
-                    .put("titulo", a.titulo)
-                    .put("mensaje", a.mensaje)
-                    .put("fecha", a.fecha)
-                    .put("leido", a.leido)
-            )
-        }
-        prefs(context).edit().putString("avisos", arreglo.toString()).apply()
-    }
-
-    fun agregarAviso(context: Context, aviso: Aviso) {
-        escribirAvisos(context, leerAvisos(context) + aviso)
-    }
-
-    fun marcarLeido(context: Context, id: Long) {
-        escribirAvisos(
-            context,
-            leerAvisos(context).map { if (it.id == id) it.copy(leido = true) else it }
-        )
-    }
-
-    fun marcarTodosLeidos(context: Context) {
-        escribirAvisos(context, leerAvisos(context).map { it.copy(leido = true) })
     }
 }
