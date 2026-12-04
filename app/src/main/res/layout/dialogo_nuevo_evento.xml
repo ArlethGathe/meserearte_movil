@@ -1,17 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- Formulario de evento (crear y editar). Se conservan los campos originales
+     y se agregan los datos que pide la gestión de eventos. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical" android:padding="18dp">
     <EditText android:id="@+id/etNuevoEventoNombre" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:hint="Nombre del evento"
         android:inputType="textCapSentences" android:singleLine="true" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:text="Tipo de evento"
+        android:textColor="@color/text_secondary" android:textSize="12sp" />
+    <Spinner android:id="@+id/spNuevoEventoTipo" android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
     <EditText android:id="@+id/etNuevoEventoLugar" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:hint="Lugar del evento"
-        android:inputType="textCapWords" android:singleLine="true" />
+        android:layout_height="wrap_content" android:hint="Lugar o dirección del evento"
+        android:inputType="textCapWords|textPostalAddress" />
     <Button android:id="@+id/btnElegirFecha" android:layout_width="match_parent"
         android:layout_height="wrap_content" android:text="Seleccionar fecha"
         android:textAllCaps="false" />
-    <Button android:id="@+id/btnElegirHora" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:text="Seleccionar hora"
-        android:textAllCaps="false" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <Button android:id="@+id/btnElegirHora" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="Hora de inicio" android:textAllCaps="false" />
+        <Button android:id="@+id/btnElegirHoraFin" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:layout_weight="1" android:text="Hora de fin" android:textAllCaps="false" />
+    </LinearLayout>
+    <EditText android:id="@+id/etNuevoEventoUniforme" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="Uniforme (ej. camisa blanca y pantalón negro)"
+        android:inputType="textCapSentences" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal">
+        <EditText android:id="@+id/etNuevoEventoInvitados" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1"
+            android:hint="Invitados" android:inputType="number" android:maxLength="5" />
+        <EditText android:id="@+id/etNuevoEventoRequeridos" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_marginStart="8dp"
+            android:layout_weight="1" android:hint="Meseros requeridos"
+            android:inputType="number" android:maxLength="3" />
+    </LinearLayout>
+    <EditText android:id="@+id/etNuevoEventoObservaciones" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:hint="Observaciones e indicaciones"
+        android:inputType="textCapSentences|textMultiLine" android:minLines="2" />
 </LinearLayout>
+</ScrollView>

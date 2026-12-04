@@ -120,6 +120,21 @@
             android:hint="Mínimo 6 caracteres"
             android:inputType="textPassword" />
 
+        <TextView
+            style="@style/Mesere.Label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Teléfono" />
+
+        <EditText
+            android:id="@+id/etTelefonoRegistro"
+            style="@style/Mesere.Input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="10 dígitos"
+            android:inputType="phone"
+            android:maxLength="10" />
+
         <!-- Sala -->
         <TextView
             android:id="@+id/tvSalaEtiqueta"

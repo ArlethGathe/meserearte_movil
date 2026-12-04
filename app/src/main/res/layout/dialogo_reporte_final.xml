@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reporte final del capitán: resumen de asistencias, evaluación y comentarios -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp">
+
+        <TextView
+            android:id="@+id/tvRepResumen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/brown_dark" />
+
+        <TextView
+            style="@style/Mesere.Label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Evaluación del personal (1 a 5)" />
+
+        <TextView
+            style="@style/Mesere.Subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Desempeño · Puntualidad · Actitud. Obligatoria para quienes asistieron." />
+
+        <LinearLayout
+            android:id="@+id/llRepEvaluaciones"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <EditText
+            android:id="@+id/etRepComentarios"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="Comentarios generales del evento"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="2000"
+            android:minLines="2" />
+    </LinearLayout>
+</ScrollView>

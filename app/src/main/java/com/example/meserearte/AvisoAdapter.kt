@@ -30,7 +30,8 @@ class AvisoAdapter(
         val aviso = elementos[position]
         holder.titulo.text = aviso.titulo
         holder.mensaje.text = aviso.mensaje
-        holder.meta.text = "${aviso.evento} · ${Formato.fechaHora(aviso.fecha)}"
+        holder.meta.text = listOf(aviso.evento, aviso.remitente, Formato.fechaHora(aviso.fecha))
+            .filter { it.isNotEmpty() }.joinToString(" · ")
         holder.tipo.text = aviso.tipo
         holder.punto.visibility = if (aviso.leido) View.INVISIBLE else View.VISIBLE
         holder.titulo.alpha = if (aviso.leido) 0.65f else 1f

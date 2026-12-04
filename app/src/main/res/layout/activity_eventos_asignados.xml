@@ -87,6 +87,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
+                    android:id="@+id/tvEventoRol"
                     android:text="Rol: Mesero" />
 
             </LinearLayout>
@@ -113,6 +114,7 @@
                     android:text="Uniforme" />
 
                 <TextView
+                    android:id="@+id/tvEventoUniforme"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/detalle_uniforme"
@@ -127,6 +129,7 @@
                     android:text="Indicaciones" />
 
                 <TextView
+                    android:id="@+id/tvEventoIndicaciones"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/detalle_indicaciones"
@@ -141,6 +144,7 @@
                     android:text="Capitán a cargo" />
 
                 <TextView
+                    android:id="@+id/tvEventoCapitan"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/detalle_capitan"
@@ -175,6 +179,15 @@
                     android:text="Compartir evento" />
 
             </LinearLayout>
+
+            <!-- Todos los eventos del mesero: próximos e historial -->
+            <Button
+                android:id="@+id/btnMisEventosLista"
+                style="@style/Mesere.Button.Tan"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="Ver todos mis eventos e historial" />
 
         </LinearLayout>
     </ScrollView>

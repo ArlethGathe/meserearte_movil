@@ -34,6 +34,38 @@
                 android:layout_marginTop="4dp"
                 android:text="Eventos que coordinaste como capitán" />
 
+            <!-- Reporte final del evento actual -->
+            <LinearLayout
+                style="@style/Mesere.Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvCapReporteEvento"
+                    style="@style/Mesere.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Reporte final" />
+
+                <TextView
+                    android:id="@+id/tvCapReporteEstado"
+                    style="@style/Mesere.Subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Cargando…" />
+
+                <Button
+                    android:id="@+id/btnReporteFinal"
+                    style="@style/Mesere.Button.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Elaborar reporte final" />
+            </LinearLayout>
+
             <!-- Resumen -->
             <LinearLayout
                 android:layout_width="match_parent"

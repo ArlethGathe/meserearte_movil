@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 // Vista 12: bandeja con los avisos que envía el administrador
 class NotificacionesMeseroActivity : AppCompatActivity() {
@@ -16,6 +17,7 @@ class NotificacionesMeseroActivity : AppCompatActivity() {
     private lateinit var adaptador: AvisoAdapter
     private lateinit var tvSinLeer: TextView
     private lateinit var tvVacio: TextView
+    private var avisos = listOf<Aviso>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,16 +30,19 @@ class NotificacionesMeseroActivity : AppCompatActivity() {
 
         // Al tocar un aviso se marca como leído y se abre el evento relacionado
         adaptador = AvisoAdapter { aviso ->
-            Almacen.marcarLeido(this, aviso.id)
-            val evento = DatosEventos.buscar(aviso.evento)
-            abrirSeccionMesero(EventosAsignadosActivity::class.java) {
-                putExtra(EXTRA_EVENTO, aviso.evento)
-                if (evento != null) {
-                    putExtra(EXTRA_FECHA, evento.fecha)
-                    putExtra(EXTRA_LUGAR, evento.lugar)
+            if (!aviso.leido) Repositorio.marcarLeido(aviso) { }
+            if (aviso.eventoId.isNotEmpty() && aviso.tipo != "Evento cancelado") {
+                abrirSeccionMesero(EventosAsignadosActivity::class.java) {
+                    putExtra(EXTRA_EVENTO_ID, aviso.eventoId)
                 }
+            } else {
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(aviso.titulo)
+                    .setMessage("${aviso.mensaje}\n\n${aviso.remitente} · ${Formato.fechaHora(aviso.fecha)}")
+                    .setPositiveButton("Cerrar", null)
+                    .show()
+                refrescar()
             }
-            refrescar()
         }
 
         val lista = findViewById<RecyclerView>(R.id.rvAvisos)
@@ -45,20 +50,30 @@ class NotificacionesMeseroActivity : AppCompatActivity() {
         lista.adapter = adaptador
 
         findViewById<Button>(R.id.btnMarcarLeidos).setOnClickListener {
-            Almacen.marcarTodosLeidos(this)
-            refrescar()
-            mostrarSnackbar("Todas las notificaciones se marcaron como leídas")
+            Repositorio.marcarTodosLeidos(avisos) { r ->
+                r.onSuccess {
+                    refrescar()
+                    mostrarSnackbar("Todas las notificaciones se marcaron como leídas")
+                }.onFailure { mostrarSnackbar(it.mensaje()) }
+            }
         }
     }
 
     // Se actualiza al volver a la pantalla por si llegó un aviso nuevo
     override fun onResume() {
         super.onResume()
-        refrescar()
+        requerirSesion(Reglas.ROL_MESERO) { refrescar() }
     }
 
     private fun refrescar() {
-        val avisos = Almacen.leerAvisos(this)
+        Repositorio.bandeja { r ->
+            r.onSuccess { mostrarAvisos(it) }
+                .onFailure { mostrarSnackbar(it.mensaje()) }
+        }
+    }
+
+    private fun mostrarAvisos(lista: List<Aviso>) {
+        avisos = lista
         adaptador.actualizar(avisos)
 
         val sinLeer = avisos.count { !it.leido }

@@ -22,6 +22,9 @@ class UsuariosActivity : AppCompatActivity() {
     private lateinit var contador: TextView
     private lateinit var vacio: TextView
 
+    private var meseros = listOf<Mesero>()
+    private var eventos = listOf<Evento>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_usuarios)
@@ -33,59 +36,115 @@ class UsuariosActivity : AppCompatActivity() {
         contador = findViewById(R.id.tvUsuariosActivos)
         vacio = findViewById(R.id.tvUsuariosVacio)
         adapter = MeseroAdapter(
-            alCambiar = { mesero, activo ->
-                mesero.activo = activo
-                refrescar()
-                mostrarSnackbar("${mesero.nombre}: ${if (activo) "Activo" else "Inactivo"}")
-            },
-            alVer = { m -> MaterialAlertDialogBuilder(this)
-                .setTitle(m.nombre)
-                .setMessage("Sala: ${m.sala}\nEventos participados: ${m.eventos}\nEstado: ${if (m.activo) "Activo" else "Inactivo"}")
-                .setPositiveButton("Cerrar", null).show() },
-            alEditar = { m -> editarMesero(m) },
-            alEliminar = { m -> eliminarMesero(m) }
+            alCambiar = { mesero, activo -> cambiarActivo(mesero, activo) },
+            alVer = { m -> verDetalle(m) },
+            alEditar = { m -> editarMesero(m) }
         )
         val lista = findViewById<RecyclerView>(R.id.rvMeseros)
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adapter
         buscar.doAfterTextChanged { refrescar() }
         filtros.setOnCheckedStateChangeListener { _, _ -> refrescar() }
-        findViewById<Button>(R.id.btnNuevoMesero).setOnClickListener {
-            editarMesero(null)
+
+        findViewById<Button>(R.id.btnNuevoMesero).setOnClickListener { invitar() }
+
+        requerirSesion(Reglas.ROL_ADMIN) { cargar() }
+    }
+
+    private fun cargar() {
+        val salaId = Sesion.salaId
+        Repositorio.eventosDeSala(salaId) { r ->
+            eventos = r.getOrDefault(emptyList())
+            Repositorio.miembrosDeSala(salaId) { m ->
+                m.onSuccess { lista ->
+                    // Eventos finalizados en los que el mesero confirmó
+                    lista.forEach { mesero ->
+                        mesero.eventos = eventos.count {
+                            it.finalizado && it.respuestas[mesero.uid] == Reglas.RESP_CONFIRMADO
+                        }
+                    }
+                    meseros = lista
+                    refrescar()
+                }.onFailure { mostrarSnackbar(it.mensaje()) }
+            }
         }
-        refrescar()
     }
 
     private fun refrescar() {
         val texto = buscar.text.toString().trim()
         val estado = filtros.checkedChipId
-        val visibles = DatosMeseros.lista.filter { mesero ->
-            mesero.nombre.contains(texto, ignoreCase = true) && when (estado) {
+        val visibles = meseros.filter { mesero ->
+            (mesero.nombreCompleto.contains(texto, ignoreCase = true) ||
+                    mesero.correo.contains(texto, ignoreCase = true) ||
+                    mesero.telefono.contains(texto)) && when (estado) {
                 R.id.chipActivos -> mesero.activo
                 R.id.chipInactivos -> !mesero.activo
                 else -> true
             }
         }
         adapter.actualizar(visibles)
+        vacio.text = if (meseros.isEmpty()) "Aún no hay meseros. Comparte el código de tu sala."
+        else "No hay meseros que coincidan"
         vacio.visibility = if (visibles.isEmpty()) View.VISIBLE else View.GONE
-        contador.text = "Meseros activos: ${DatosMeseros.lista.count { it.activo }}"
+        contador.text = "Meseros activos: ${meseros.count { it.activo }} de ${meseros.size}"
     }
 
-    private fun editarMesero(mesero: Mesero?) {
-        val campoNombre = EditText(this).apply {
-            hint = "Nombre del mesero"; setSingleLine(); setText(mesero?.nombre ?: "")
+    private fun cambiarActivo(mesero: Mesero, activo: Boolean) {
+        Repositorio.cambiarActivo(mesero, activo) { r ->
+            r.onSuccess {
+                meseros = meseros.map { if (it.uid == mesero.uid) it.copy(activo = activo) else it }
+                refrescar()
+                mostrarSnackbar("${mesero.nombreCompleto}: ${if (activo) "Activo" else "Inactivo"}")
+            }.onFailure {
+                refrescar()
+                mostrarSnackbar(it.mensaje())
+            }
         }
-        val campoSala = EditText(this).apply {
-            hint = "Sala"; setSingleLine(); setText(mesero?.sala ?: "")
+    }
+
+    private fun verDetalle(m: Mesero) {
+        val proximos = eventos.filter { !it.finalizado && m.uid in it.personal }
+        val texto = buildString {
+            append("Correo: ${m.correo}\n")
+            append("Teléfono: ${m.telefono.ifEmpty { "—" }}\n")
+            append("Estado: ${if (m.activo) "Activo" else "Inactivo"}\n")
+            append("Eventos participados: ${m.eventos}\n")
+            append("Veces como capitán: ${eventos.count { it.capitanUid == m.uid }}\n")
+            if (proximos.isNotEmpty()) {
+                append("\nPróximos eventos:\n")
+                proximos.forEach {
+                    append("• ${it.nombre} (${it.fecha}) · ${it.respuestas[m.uid] ?: Reglas.RESP_PENDIENTE}")
+                    if (it.capitanUid == m.uid) append(" · Capitán")
+                    append("\n")
+                }
+            }
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(m.nombreCompleto)
+            .setMessage(texto)
+            .setPositiveButton("Cerrar", null)
+            .show()
+    }
+
+    private fun editarMesero(mesero: Mesero) {
+        val margen = (20 * resources.displayMetrics.density).toInt()
+        val campoNombre = EditText(this).apply {
+            hint = "Nombre"; setSingleLine(); setText(mesero.nombre)
+        }
+        val campoApellido = EditText(this).apply {
+            hint = "Apellido"; setSingleLine(); setText(mesero.apellido)
+        }
+        val campoTelefono = EditText(this).apply {
+            hint = "Teléfono (10 dígitos)"; setSingleLine(); setText(mesero.telefono)
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
         }
         val campos = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            val margen = (20 * resources.displayMetrics.density).toInt()
             setPadding(margen, 0, margen, 0)
-            addView(campoNombre); addView(campoSala)
+            addView(campoNombre); addView(campoApellido); addView(campoTelefono)
         }
         val dialogo = MaterialAlertDialogBuilder(this)
-            .setTitle(if (mesero == null) "Nuevo mesero" else "Editar mesero")
+            .setTitle("Editar mesero")
             .setView(campos)
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Guardar", null)
@@ -93,36 +152,34 @@ class UsuariosActivity : AppCompatActivity() {
         dialogo.setOnShowListener {
             dialogo.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val nombre = campoNombre.text.toString().trim()
-                val sala = campoSala.text.toString().trim()
+                val apellido = campoApellido.text.toString().trim()
+                val telefono = campoTelefono.text.toString().trim()
                 if (nombre.isEmpty()) { campoNombre.error = "Escribe un nombre"; return@setOnClickListener }
-                if (sala.isEmpty()) { campoSala.error = "Escribe una sala"; return@setOnClickListener }
-                if (mesero == null) {
-                    DatosMeseros.lista.add(Mesero(DatosMeseros.siguienteId(), nombre, sala, 0, true))
-                } else {
-                    mesero.nombre = nombre; mesero.sala = sala
+                if (apellido.isEmpty()) { campoApellido.error = "Escribe un apellido"; return@setOnClickListener }
+                if (telefono.isNotEmpty() && !Regex("^\\d{10}$").matches(telefono)) {
+                    campoTelefono.error = "10 dígitos"; return@setOnClickListener
                 }
-                dialogo.dismiss()
-                refrescar()
-                mostrarSnackbar("Mesero guardado")
+                Repositorio.actualizarMiembro(mesero, nombre, apellido, telefono) { r ->
+                    r.onSuccess {
+                        dialogo.dismiss()
+                        cargar()
+                        mostrarSnackbar("Mesero actualizado")
+                    }.onFailure { mostrarSnackbar(it.mensaje()) }
+                }
             }
         }
         dialogo.show()
     }
 
-    private fun eliminarMesero(mesero: Mesero) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle("¿Eliminar mesero?")
-            .setMessage("Se quitará a ${mesero.nombre} de la lista de demostración.")
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Eliminar") { _, _ ->
-                val posicion = DatosMeseros.lista.indexOf(mesero)
-                DatosMeseros.lista.remove(mesero)
-                refrescar()
-                mostrarSnackbar("Mesero eliminado", "Deshacer") {
-                    DatosMeseros.lista.add(posicion.coerceIn(0, DatosMeseros.lista.size), mesero)
-                    refrescar()
-                }
-            }.show()
+    // Los meseros crean su propia cuenta con el código de la sala
+    private fun invitar() {
+        Repositorio.obtenerSala(Sesion.salaId) { r ->
+            r.onSuccess { sala ->
+                compartirTexto("Código de sala MesereArte",
+                    "Únete a la sala ${sala.nombre} en MesereArte. " +
+                            "Descarga la app, elige «Mesero: tengo un código de sala» y escribe: ${sala.codigo}")
+            }.onFailure { mostrarSnackbar(it.mensaje()) }
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

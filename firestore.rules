@@ -1,0 +1,324 @@
+rules_version = '2';
+
+// Reglas de seguridad de MesereArte Móvil (Cloud Firestore)
+//
+// Principios:
+//  - Nadie lee información de una sala a la que no pertenece.
+//  - El rol (administrador / mesero) se fija al registrarse y no puede cambiarse.
+//  - El administrador de una sala es quien figura en salas/{s}.adminUid.
+//  - El capitán es un mesero designado en un evento concreto (eventos.capitanUid),
+//    no un rol permanente: sus permisos se comprueban evento por evento.
+//  - Las contraseñas nunca se guardan aquí (Firebase Authentication).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------- utilidades
+    function autenticado() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function ruta(p) { return path('/databases/' + database + '/documents/' + p); }
+
+    function datos() { return request.resource.data; }
+    function soloCampos(campos) { return datos().keys().hasOnly(campos); }
+    function cambiaSolo(campos) {
+      return datos().diff(resource.data).affectedKeys().hasOnly(campos);
+    }
+    function textoValido(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
+    function textoOpcional(v, max) { return v is string && v.size() <= max; }
+
+    function existePerfil() { return exists(ruta('usuarios/' + uid())); }
+    function perfil() { return get(ruta('usuarios/' + uid())).data; }
+
+    function sala(s) { return get(ruta('salas/' + s)).data; }
+    function esAdmin(s) {
+      return autenticado() && exists(ruta('salas/' + s)) && sala(s).adminUid == uid();
+    }
+
+    function miembro(s) { return get(ruta('salas/' + s + '/miembros/' + uid())).data; }
+    function esMiembro(s) {
+      return autenticado()
+        && exists(ruta('salas/' + s + '/miembros/' + uid()))
+        && miembro(s).activo == true;
+    }
+
+    function evento(s, e) { return get(ruta('salas/' + s + '/eventos/' + e)).data; }
+    function esCapitan(s, e) {
+      return esMiembro(s)
+        && exists(ruta('salas/' + s + '/eventos/' + e))
+        && evento(s, e).capitanUid == uid();
+    }
+
+    function reporteEnviado(s, e) {
+      return exists(ruta('salas/' + s + '/reportes/' + e))
+        && get(ruta('salas/' + s + '/reportes/' + e)).data.estado == 'Enviado';
+    }
+
+    // Margen de 12 h alrededor del evento para registrar asistencia
+    function dentroDeVentana(ev) {
+      return request.time >= ev.inicio - duration.value(12, 'h')
+        && request.time <= ev.fin + duration.value(12, 'h');
+    }
+
+    // ------------------------------------------------------------------ usuarios
+    // Perfil privado. Solo su dueño lo lee. El rol no se puede modificar.
+    match /usuarios/{u} {
+      allow get: if autenticado() && u == uid();
+      allow list: if false;
+
+      allow create: if autenticado() && u == uid()
+        && soloCampos(['nombre', 'apellido', 'correo', 'telefono', 'rol', 'salaId',
+                       'codigoSala', 'recordatorios', 'creado'])
+        && textoValido(datos().nombre, 60)
+        && textoValido(datos().apellido, 60)
+        && datos().correo == request.auth.token.email
+        && textoOpcional(datos().telefono, 20)
+        && datos().recordatorios is bool
+        && datos().creado == request.time
+        && (
+          // Administrador: la sala se crea en la misma transacción y es suya
+          (datos().rol == 'administrador'
+            && getAfter(ruta('salas/' + datos().salaId)).data.adminUid == uid())
+          ||
+          // Mesero: debe usar un código de sala activo que apunte a esa sala
+          (datos().rol == 'mesero'
+            && exists(ruta('codigosSala/' + datos().codigoSala))
+            && get(ruta('codigosSala/' + datos().codigoSala)).data.salaId == datos().salaId
+            && get(ruta('codigosSala/' + datos().codigoSala)).data.activa == true)
+        );
+
+      allow update: if autenticado() && u == uid()
+        && cambiaSolo(['nombre', 'apellido', 'telefono', 'recordatorios', 'fcmToken', 'salaId'])
+        && textoValido(datos().nombre, 60)
+        && textoValido(datos().apellido, 60)
+        && (
+          datos().salaId == resource.data.salaId
+          // Solo un administrador cambia de sala activa, y solo a una sala propia
+          || (resource.data.rol == 'administrador'
+              && get(ruta('salas/' + datos().salaId)).data.adminUid == uid())
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------- codigosSala
+    // Permite unirse con un código sin poder listar las salas existentes.
+    match /codigosSala/{codigo} {
+      allow get: if autenticado();
+      allow list: if false;
+
+      allow create: if autenticado()
+        && soloCampos(['salaId', 'adminUid', 'activa'])
+        && datos().adminUid == uid()
+        && datos().activa is bool
+        && getAfter(ruta('salas/' + datos().salaId)).data.adminUid == uid()
+        && getAfter(ruta('salas/' + datos().salaId)).data.codigo == codigo
+        // Un mesero no puede crear salas para otorgarse privilegios
+        && (!existePerfil() || perfil().rol == 'administrador');
+
+      allow update: if autenticado() && resource.data.adminUid == uid() && cambiaSolo(['activa']);
+      allow delete: if false;
+    }
+
+    // --------------------------------------------------------------------- salas
+    match /salas/{s} {
+      allow get: if esAdmin(s) || esMiembro(s);
+      allow list: if autenticado() && resource.data.adminUid == uid();
+
+      allow create: if autenticado()
+        && soloCampos(['nombre', 'codigo', 'adminUid', 'activa', 'descripcion', 'creada'])
+        && datos().adminUid == uid()
+        && textoValido(datos().nombre, 80)
+        && datos().activa == true
+        && datos().creada == request.time
+        && getAfter(ruta('codigosSala/' + datos().codigo)).data.salaId == s
+        && (!existePerfil() || perfil().rol == 'administrador');
+
+      allow update: if autenticado() && resource.data.adminUid == uid()
+        && cambiaSolo(['nombre', 'descripcion', 'activa', 'codigo'])
+        && textoValido(datos().nombre, 80)
+        && textoOpcional(datos().descripcion, 300)
+        && datos().activa is bool
+        && (datos().codigo == resource.data.codigo
+            || getAfter(ruta('codigosSala/' + datos().codigo)).data.salaId == s);
+
+      allow delete: if false;
+
+      // ----------------------------------------------------------- miembros
+      match /miembros/{m} {
+        allow read: if esAdmin(s) || esMiembro(s);
+
+        allow create: if autenticado() && m == uid()
+          && soloCampos(['nombre', 'apellido', 'correo', 'telefono', 'rol', 'activo',
+                         'codigoSala', 'unido'])
+          && datos().rol == 'mesero'
+          && datos().activo == true
+          && datos().correo == request.auth.token.email
+          && textoValido(datos().nombre, 60)
+          && textoValido(datos().apellido, 60)
+          && textoOpcional(datos().telefono, 20)
+          && datos().unido == request.time
+          && exists(ruta('codigosSala/' + datos().codigoSala))
+          && get(ruta('codigosSala/' + datos().codigoSala)).data.salaId == s
+          && get(ruta('codigosSala/' + datos().codigoSala)).data.activa == true
+          && getAfter(ruta('usuarios/' + uid())).data.rol == 'mesero'
+          && getAfter(ruta('usuarios/' + uid())).data.salaId == s;
+
+        // Administrador: activar/desactivar y corregir datos. Mesero: sus datos.
+        allow update: if (esAdmin(s)
+              && cambiaSolo(['activo', 'nombre', 'apellido', 'telefono'])
+              && datos().activo is bool)
+          || (autenticado() && m == uid() && resource.data.activo == true
+              && cambiaSolo(['nombre', 'apellido', 'telefono']));
+
+        allow delete: if false;
+      }
+
+      // ------------------------------------------------------------- agendas
+      // Horarios asignados por mesero; los usa la transacción de asignación.
+      match /agendas/{m} {
+        allow read: if esAdmin(s) || (autenticado() && m == uid());
+        allow create, update, delete: if esAdmin(s);
+        // El mesero solo puede quitar un evento de su agenda («No disponible»)
+        allow update: if autenticado() && m == uid() && esMiembro(s)
+          && cambiaSolo(['eventos'])
+          && datos().eventos.diff(resource.data.eventos).addedKeys().size() == 0
+          && datos().eventos.diff(resource.data.eventos).changedKeys().size() == 0;
+      }
+
+      // ------------------------------------------------------------- eventos
+      match /eventos/{e} {
+        function eventoValido() {
+          let d = datos();
+          return soloCampos(['nombre', 'tipo', 'inicio', 'fin', 'lugar', 'uniforme',
+                             'invitados', 'requeridos', 'observaciones', 'personal',
+                             'nombres', 'respuestas', 'capitanUid', 'requiereCapitan',
+                             'creadoPor', 'creado', 'actualizado'])
+            && textoValido(d.nombre, 100)
+            && textoValido(d.lugar, 200)
+            && d.inicio is timestamp && d.fin is timestamp && d.fin > d.inicio
+            && d.invitados is int && d.invitados >= 0
+            && d.requeridos is int && d.requeridos >= 0
+            && d.personal is list && d.respuestas is map && d.nombres is map
+            && d.capitanUid is string
+            // Reglas 1 y 2: con personal hay capitán y pertenece al equipo
+            && (d.personal.size() == 0 || d.capitanUid in d.personal
+                || (d.requiereCapitan == true && d.capitanUid == ''))
+            && (d.capitanUid == '' || d.capitanUid in d.personal);
+        }
+
+        // Respuesta de disponibilidad de un mesero asignado
+        function respuestaDeMesero() {
+          let antes = resource.data;
+          let despues = datos();
+          let resp = despues.respuestas.diff(antes.respuestas);
+          return esMiembro(s)
+            && uid() in antes.personal
+            && cambiaSolo(['respuestas', 'capitanUid', 'requiereCapitan', 'actualizado'])
+            && resp.affectedKeys().hasOnly([uid()])
+            && antes.respuestas.get(uid(), 'Pendiente') == 'Pendiente'
+            && despues.respuestas[uid()] in ['Confirmado', 'No disponible']
+            // Solo puede quitarse a sí mismo como capitán
+            && (despues.capitanUid == antes.capitanUid
+                || (antes.capitanUid == uid() && despues.capitanUid == ''
+                    && despues.requiereCapitan == true))
+            && (despues.get('requiereCapitan', false) == antes.get('requiereCapitan', false)
+                || despues.capitanUid != antes.capitanUid)
+            // Regla 6: un capitán «No disponible» deja de ser capitán
+            && (!(despues.respuestas[uid()] == 'No disponible' && antes.capitanUid == uid())
+                || despues.capitanUid == '');
+        }
+
+        // Un mesero solo ve los eventos a los que está asignado
+        allow read: if esAdmin(s) || (esMiembro(s) && uid() in resource.data.personal);
+        allow create: if esAdmin(s) && eventoValido() && datos().personal.size() == 0;
+        allow update: if (esAdmin(s) && eventoValido()) || respuestaDeMesero();
+        allow delete: if esAdmin(s);
+
+        // ------------------------------------------------------- asistencias
+        match /asistencias/{m} {
+          function asistenciaValida() {
+            let ev = evento(s, e);
+            return soloCampos(['nombre', 'estado', 'hora', 'registradoPor', 'actualizado'])
+              && datos().estado in ['Pendiente', 'Asistencia', 'Retardo', 'Inasistencia']
+              && datos().registradoPor == uid()
+              && textoOpcional(datos().hora, 5)
+              && ev.respuestas.get(m, '') == 'Confirmado';
+          }
+          allow read: if esAdmin(s) || esCapitan(s, e) || (autenticado() && m == uid());
+          allow create, update: if asistenciaValida() && (
+            esAdmin(s)
+            || (esCapitan(s, e) && dentroDeVentana(evento(s, e)) && !reporteEnviado(s, e))
+          );
+          allow delete: if esAdmin(s);
+        }
+      }
+
+      // ---------------------------------------------------------- incidencias
+      match /incidencias/{i} {
+        allow read: if esAdmin(s) || (autenticado() && resource.data.reportadaPor == uid());
+        allow create: if autenticado()
+          && soloCampos(['eventoId', 'eventoNombre', 'meseroUid', 'meseroNombre', 'descripcion',
+                         'gravedad', 'fecha', 'reportadaPor', 'reportadaPorNombre'])
+          && datos().reportadaPor == uid()
+          && datos().fecha == request.time
+          && datos().gravedad in ['Leve', 'Moderada', 'Grave']
+          && textoValido(datos().descripcion, 1000)
+          && (esAdmin(s) || esCapitan(s, datos().eventoId));
+        allow update, delete: if esAdmin(s);
+      }
+
+      // ------------------------------------------------------------- reportes
+      // Un reporte por evento, solo del capitán y desde el día del evento.
+      // «Enviado» ya no se puede editar.
+      match /reportes/{e} {
+        function reporteValido() {
+          return soloCampos(['eventoId', 'eventoNombre', 'inicio', 'lugar', 'capitanUid',
+                             'capitanNombre', 'estado', 'total', 'asistencias', 'retardos',
+                             'inasistencias', 'evaluaciones', 'comentarios', 'actualizado',
+                             'enviado'])
+            && datos().eventoId == e
+            && datos().capitanUid == uid()
+            && datos().estado in ['Borrador', 'Enviado']
+            && datos().evaluaciones is map
+            && textoOpcional(datos().comentarios, 2000)
+            && request.time >= evento(s, e).inicio - duration.value(12, 'h');
+        }
+        // La primera condición permite la consulta «where capitanUid == uid»
+        allow read: if (autenticado() && resource.data.capitanUid == uid())
+          || esAdmin(s) || esCapitan(s, e);
+        allow create: if esCapitan(s, e) && reporteValido();
+        allow update: if esCapitan(s, e) && resource.data.estado != 'Enviado' && reporteValido();
+        allow delete: if false;
+      }
+
+      // ------------------------------------------------------- notificaciones
+      match /notificaciones/{n} {
+        function destinoPermitido() {
+          let d = datos();
+          return
+            // El administrador escribe a cualquier integrante de su sala
+            (esAdmin(s) && exists(ruta('salas/' + s + '/miembros/' + d.destinatarioUid)))
+            // Un mesero escribe al administrador (alertas de disponibilidad)
+            || (esMiembro(s) && d.destinatarioUid == sala(s).adminUid)
+            // El capitán escribe al personal de SU evento
+            || (d.eventoId != '' && esCapitan(s, d.eventoId)
+                && d.destinatarioUid in evento(s, d.eventoId).personal);
+        }
+
+        allow read: if autenticado()
+          && (resource.data.destinatarioUid == uid() || resource.data.remitenteUid == uid());
+        allow create: if autenticado()
+          && soloCampos(['destinatarioUid', 'destinatarioNombre', 'remitenteUid', 'remitenteNombre',
+                         'tipo', 'eventoId', 'eventoNombre', 'titulo', 'mensaje', 'fecha', 'leido'])
+          && datos().remitenteUid == uid()
+          && datos().leido == false
+          && datos().fecha == request.time
+          && textoValido(datos().titulo, 120)
+          && textoOpcional(datos().mensaje, 1000)
+          && destinoPermitido();
+        allow update: if autenticado() && resource.data.destinatarioUid == uid()
+          && cambiaSolo(['leido']) && datos().leido == true;
+        allow delete: if autenticado() && resource.data.destinatarioUid == uid();
+      }
+    }
+  }
+}

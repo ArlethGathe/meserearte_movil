@@ -11,7 +11,6 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -23,7 +22,7 @@ class NotificacionesEventoActivity : AppCompatActivity() {
         private const val TIPO = "Aviso del capitán"
     }
 
-    private lateinit var evento: Evento
+    private var evento: Evento? = null
     private lateinit var adaptador: AvisoAdapter
     private lateinit var spPlantilla: Spinner
     private lateinit var etMensaje: EditText
@@ -43,10 +42,6 @@ class NotificacionesEventoActivity : AppCompatActivity() {
         setContentView(R.layout.activity_notificaciones_evento)
         findViewById<View>(R.id.notificacionesEventoRoot).ajustarBarrasDelSistema()
         configurarBarraCapitan(R.id.tabCapAvisos)
-
-        evento = DatosEventos.proximoDelMesero() ?: DatosEventos.lista.first()
-        findViewById<TextView>(R.id.tvAvisosEvento).text =
-            "${evento.nombre} · ${evento.fecha}"
 
         spPlantilla = findViewById(R.id.spPlantilla)
         etMensaje = findViewById(R.id.etMensajeCap)
@@ -77,16 +72,24 @@ class NotificacionesEventoActivity : AppCompatActivity() {
             confirmarEnvio()
         }
 
+        conEventoCapitan { e, _ -> usarEvento(e) }
+    }
+
+    private fun usarEvento(e: Evento) {
+        evento = e
+        findViewById<TextView>(R.id.tvAvisosEvento).text = "${e.nombre} · ${e.fecha}"
+        rellenarSugerencia(spPlantilla.selectedItemPosition)
         refrescarLista()
     }
 
     private fun rellenarSugerencia(posicion: Int) {
+        val evento = evento ?: return
         val mensaje = when (posicion) {
             0 -> "Nos reunimos en la entrada de servicio de ${evento.lugar}, " +
                     "45 minutos antes de las ${Formato.hora(evento.inicio)}."
             1 -> "Ya estoy en ${evento.lugar}. Avísenme cuando lleguen."
             2 -> "Cambio de última hora en ${evento.nombre}: "
-            else -> "Recuerden el uniforme de hoy: ${getString(R.string.detalle_uniforme)}."
+            else -> "Recuerden el uniforme: ${evento.uniforme.ifEmpty { "el indicado por el administrador" }}."
         }
         if (etMensaje.text.isBlank() || etMensaje.text.toString() == sugerencia) {
             etMensaje.setText(mensaje)
@@ -96,6 +99,8 @@ class NotificacionesEventoActivity : AppCompatActivity() {
 
     // Alerta de confirmación antes de enviar
     private fun confirmarEnvio() {
+        val evento = evento ?: return
+        if (evento.finalizado) { mostrarSnackbar("El evento ya finalizó"); return }
         val mensaje = etMensaje.text.toString().trim()
         if (mensaje.isEmpty()) {
             etMensaje.requestFocus()
@@ -105,38 +110,53 @@ class NotificacionesEventoActivity : AppCompatActivity() {
 
         MaterialAlertDialogBuilder(this)
             .setTitle("¿Enviar aviso al equipo?")
-            .setMessage("Lo recibirán los meseros asignados a ${evento.nombre}.")
+            .setMessage("Lo recibirán los meseros asignados a ${evento.nombre} (excepto quienes no están disponibles).")
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Enviar") { _, _ -> enviar(mensaje) }
             .show()
     }
 
+    // Se guarda un aviso por integrante en Firestore; cada teléfono lo recibe
+    // en su bandeja y como notificación del sistema
     private fun enviar(mensaje: String) {
+        val evento = evento ?: return
         val plantilla = plantillas[spPlantilla.selectedItemPosition]
         val titulo = "$TIPO: $plantilla"
-        val ahora = System.currentTimeMillis()
+        val destinatarios = evento.personal
+            .filter { evento.respuestas[it] != Reglas.RESP_NO_DISPONIBLE }
+            .map { it to (evento.nombres[it] ?: "") }
 
-        // Queda en la bandeja de notificaciones de los meseros
-        Almacen.agregarAviso(
-            this, Aviso(ahora, TIPO, evento.nombre, titulo, mensaje, ahora, false)
-        )
-
-        // Si las notificaciones del sistema están activas, también se muestra el aviso
-        if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
-            Notificaciones.enviar(this, TIPO, evento, titulo, mensaje)
+        Repositorio.enviarNotificaciones(
+            evento.salaId, destinatarios, TIPO, evento, titulo, mensaje
+        ) { r ->
+            r.onSuccess { total ->
+                etMensaje.text.clear()
+                sugerencia = ""
+                refrescarLista()
+                mostrarSnackbar(if (total == 0) "No hay otros integrantes en el equipo"
+                else "Aviso enviado a $total integrantes")
+            }.onFailure { mostrarSnackbar(it.mensaje()) }
         }
-
-        etMensaje.text.clear()
-        refrescarLista()
-        mostrarSnackbar("Aviso enviado al equipo")
     }
 
+    // Historial de avisos enviados (uno por envío, aunque haya un documento por destinatario)
     private fun refrescarLista() {
-        val enviados = Almacen.leerAvisos(this)
-            .filter { it.tipo == TIPO && it.evento == evento.nombre }
-        adaptador.actualizar(enviados)
-        findViewById<TextView>(R.id.tvAvisosCapVacio).visibility =
-            if (enviados.isEmpty()) View.VISIBLE else View.GONE
+        val evento = evento ?: return
+        Repositorio.enviadas { r ->
+            val enviados = r.getOrDefault(emptyList())
+                .filter { it.tipo == TIPO && it.eventoId == evento.id }
+                .groupBy { Triple(it.titulo, it.mensaje, it.fecha / 60_000) }
+                .map { (_, grupo) ->
+                    val primero = grupo.first()
+                    primero.copy(
+                        evento = "${primero.evento} · ${grupo.size} destinatarios",
+                        leido = grupo.all { it.leido }
+                    )
+                }
+            adaptador.actualizar(enviados)
+            findViewById<TextView>(R.id.tvAvisosCapVacio).visibility =
+                if (enviados.isEmpty()) View.VISIBLE else View.GONE
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

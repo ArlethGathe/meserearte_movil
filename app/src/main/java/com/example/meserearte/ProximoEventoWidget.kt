@@ -10,7 +10,7 @@ import android.view.View
 import android.widget.RemoteViews
 
 // Datos que la aplicación deja guardados para que los lea el widget
-data class ProximoEvento(val nombre: String, val inicio: Long, val lugar: String)
+data class ProximoEvento(val id: String, val nombre: String, val inicio: Long, val lugar: String)
 
 // SharedPreferences del widget: la app escribe y el widget solo lee
 object ProximoEventoPrefs {
@@ -21,7 +21,8 @@ object ProximoEventoPrefs {
         if (evento == null) {
             editor.clear()
         } else {
-            editor.putString("nombre", evento.nombre)
+            editor.putString("id", evento.id)
+                .putString("nombre", evento.nombre)
                 .putLong("inicio", evento.inicio)
                 .putString("lugar", evento.lugar)
         }
@@ -33,6 +34,7 @@ object ProximoEventoPrefs {
         val pref = context.getSharedPreferences(PREFERENCIAS, Context.MODE_PRIVATE)
         val nombre = pref.getString("nombre", null) ?: return null
         return ProximoEvento(
+            pref.getString("id", "") ?: "",
             nombre,
             pref.getLong("inicio", 0L),
             pref.getString("lugar", "") ?: ""
@@ -40,8 +42,10 @@ object ProximoEventoPrefs {
     }
 }
 
-// Calcula el próximo evento del mesero, lo guarda y actualiza el widget al instante
+// Calcula el próximo evento del mesero (con los datos ya leídos de Firestore),
+// lo guarda y actualiza el widget al instante
 fun Context.sincronizarWidget() {
+    if (Sesion.usuario?.esAdmin == true) return
     ProximoEventoPrefs.guardar(this, DatosEventos.proximoDelMesero())
 }
 
@@ -90,7 +94,7 @@ class ProximoEventoWidget : AppWidgetProvider() {
 
                 // Al tocar el widget se abre Eventos asignados (PendingIntent)
                 val abrir = Intent(context, EventosAsignadosActivity::class.java).apply {
-                    if (proximo != null) putExtra(EXTRA_EVENTO, proximo.nombre)
+                    if (proximo != null) putExtra(EXTRA_EVENTO_ID, proximo.id)
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                 }
                 val pendiente = PendingIntent.getActivity(

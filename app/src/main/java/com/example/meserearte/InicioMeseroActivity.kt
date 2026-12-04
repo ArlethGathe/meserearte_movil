@@ -16,6 +16,7 @@ class InicioMeseroActivity : AppCompatActivity() {
         setContentView(R.layout.activity_inicio_mesero)
         findViewById<View>(R.id.inicioMeseroRoot).ajustarBarrasDelSistema()
         configurarBarraMesero(R.id.tabInicio)
+        pedirPermisoNotificaciones()
 
         findViewById<Button>(R.id.btnInicioDisponibilidad).setOnClickListener {
             abrirSeccionMesero(DisponibilidadActivity::class.java)
@@ -28,14 +29,21 @@ class InicioMeseroActivity : AppCompatActivity() {
     // Se actualiza cada vez que el mesero regresa de confirmar su disponibilidad
     override fun onResume() {
         super.onResume()
+        requerirSesion(Reglas.ROL_MESERO) { usuario ->
+            findViewById<TextView>(R.id.tvInicioSaludo).text =
+                "Hola, ${usuario.nombre}. Este es tu resumen"
+            Repositorio.misEventos { r ->
+                r.onSuccess { mostrarResumen() }
+                    .onFailure { mostrarSnackbar(it.mensaje()) }
+            }
+        }
+    }
 
+    private fun mostrarResumen() {
         // Guarda el próximo evento y actualiza el widget de pantalla de inicio
         sincronizarWidget()
 
-        findViewById<TextView>(R.id.tvInicioSaludo).text =
-            "Hola, ${Almacen.nombrePerfil(this)}. Este es tu resumen"
-
-        val asignados = DatosEventos.asignadosAlMesero()
+        val asignados = DatosEventos.asignadosAlMesero().filter { !it.finalizado }
         val pendientes = asignados.count { it.disponibilidad == EstadoEvento.PENDIENTE }
         val respondidas = asignados.size - pendientes
         val proximo = DatosEventos.proximoDelMesero()
@@ -62,6 +70,7 @@ class InicioMeseroActivity : AppCompatActivity() {
             tvLugar.text = proximo.lugar
             tvEstado.visibility = View.VISIBLE
             tvEstado.aplicarEstado(proximo.disponibilidad ?: EstadoEvento.PENDIENTE)
+            if (proximo.capitanUid == Sesion.uid) tvProximo.text = "${proximo.nombre} · Capitán"
         }
 
         findViewById<ProgressBar>(R.id.progresoConfirmaciones).apply {

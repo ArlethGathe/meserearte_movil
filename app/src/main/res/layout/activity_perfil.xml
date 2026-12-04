@@ -129,6 +129,37 @@
                 android:inputType="textPersonName|textCapWords"
                 android:singleLine="true" />
 
+            <TextView
+                style="@style/Mesere.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Apellido" />
+
+            <EditText
+                android:id="@+id/etPerfilApellido"
+                style="@style/Mesere.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Tu apellido"
+                android:inputType="textPersonName|textCapWords"
+                android:singleLine="true" />
+
+            <TextView
+                style="@style/Mesere.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Teléfono" />
+
+            <EditText
+                android:id="@+id/etPerfilTelefono"
+                style="@style/Mesere.Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="10 dígitos"
+                android:inputType="phone"
+                android:maxLength="10"
+                android:singleLine="true" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/swRecordatorios"
                 android:layout_width="match_parent"
