@@ -49,6 +49,8 @@ dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.recyclerview)
+    // Menú lateral (Navigation Drawer)
+    implementation(libs.androidx.drawerlayout)
 
     // Firebase: autenticación, base de datos y mensajes push.
     // BoM 33.6.0 es compatible con Kotlin 2.0.21 (una versión más nueva

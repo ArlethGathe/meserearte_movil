@@ -2,8 +2,6 @@ package com.example.meserearte
 
 import android.app.AlertDialog
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
@@ -187,12 +185,4 @@ class SalasActivity : AppCompatActivity() {
             }.onFailure { mostrarSnackbar(it.mensaje()) }
         }
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_admin, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuAdmin(item) || super.onOptionsItemSelected(item)
 }

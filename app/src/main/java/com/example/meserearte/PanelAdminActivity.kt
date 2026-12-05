@@ -1,8 +1,6 @@
 package com.example.meserearte
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -112,15 +110,5 @@ class PanelAdminActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.tvSinProximos).visibility =
             if (proximos.isEmpty()) View.VISIBLE else View.GONE
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_admin, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (manejarMenuAdmin(item)) true
-        else super.onOptionsItemSelected(item)
     }
 }

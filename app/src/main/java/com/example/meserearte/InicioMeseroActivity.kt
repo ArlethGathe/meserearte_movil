@@ -1,8 +1,6 @@
 package com.example.meserearte
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.ProgressBar
@@ -80,12 +78,4 @@ class InicioMeseroActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvConfirmaciones).text =
             "$respondidas de ${asignados.size} confirmaciones registradas"
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_mesero, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuMesero(item) || super.onOptionsItemSelected(item)
 }

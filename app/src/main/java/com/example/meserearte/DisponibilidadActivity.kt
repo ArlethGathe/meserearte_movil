@@ -1,8 +1,6 @@
 package com.example.meserearte
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -123,15 +121,5 @@ class DisponibilidadActivity : AppCompatActivity() {
         val pendiente = actual == EstadoEvento.PENDIENTE
         btnSi.visibility = if (pendiente) View.VISIBLE else View.GONE
         btnNo.visibility = if (pendiente) View.VISIBLE else View.GONE
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_mesero, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (manejarMenuMesero(item)) true
-        else super.onOptionsItemSelected(item)
     }
 }

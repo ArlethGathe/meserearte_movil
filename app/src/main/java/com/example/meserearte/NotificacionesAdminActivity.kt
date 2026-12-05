@@ -5,8 +5,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -43,7 +41,7 @@ class NotificacionesAdminActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_notificaciones_admin)
         findViewById<View>(R.id.notificacionesRoot).ajustarBarrasDelSistema()
-        configurarBarraAdmin(0)
+        configurarBarraAdmin(R.id.tabNotificacionesAdmin)
         pedirPermisoNotificaciones()
 
         spTipo = findViewById(R.id.spTipo)
@@ -231,15 +229,5 @@ class NotificacionesAdminActivity : AppCompatActivity() {
                 .setData(Uri.parse("package:$packageName"))
         }
         startActivity(intent)
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_admin, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (manejarMenuAdmin(item)) true
-        else super.onOptionsItemSelected(item)
     }
 }

@@ -69,14 +69,15 @@ puntualidad, actitud) de cada mesero que asistió, salvo el capitán.
 
 ## 4. Prueba de punta a punta (dos teléfonos o emuladores)
 
-1. **Teléfono A:** Registrarse → «Administrador: crear sala». Copiar el código `MESA…` que aparece.
+1. **Teléfono A:** Registrarse → «Administrador: crear sala» (no se escribe nombre de sala: se crea
+   automáticamente). Copiar el código `MESA…` que aparece; también está en Inicio y en Salas.
 2. **Teléfono B:** Registrarse → «Mesero: tengo un código de sala» con ese código. Repetir con un
    segundo mesero (otra cuenta) para tener equipo.
 3. **A:** Eventos → «+ Nuevo evento» (fecha de hoy para poder probar asistencias) → Ver →
    «Asignar meseros y capitán» → elegir a los dos meseros y a uno como capitán.
 4. **B:** llega la notificación «Nueva asignación» / «Eres capitán…». Disponibilidad → Confirmar.
 5. **A:** Panel → indicadores y alertas actualizados; Notificaciones → alerta de confirmación.
-6. **B (capitán):** menú → «Mi evento como capitán» → Asistencias → registrar y guardar → Avisos →
+6. **B (capitán):** menú ☰ → «Funciones de capitán» → Asistencias → registrar y guardar → Avisos →
    enviar aviso al equipo → Reportes → «Elaborar reporte final» → evaluar → Enviar.
 7. **A:** Reportes → historial (el evento aparece al finalizar) y Reportes detallados; el detalle del
    evento muestra asistencias, incidencias, evaluaciones y estado del reporte.
