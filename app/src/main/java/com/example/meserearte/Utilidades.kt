@@ -2,7 +2,6 @@ package com.example.meserearte
 
 import android.app.Activity
 import android.content.Intent
-import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -99,50 +98,29 @@ fun Activity.confirmarCerrarSesion() {
         .show()
 }
 
-// ---------- Barra superior, pestañas y menú del ADMINISTRADOR ----------
+// ---------- Barra superior y menú lateral del ADMINISTRADOR ----------
 
 private fun AppCompatActivity.correoActual(): String =
     Sesion.usuario?.correo ?: intent.getStringExtra(EXTRA_CORREO) ?: ""
 
-// Resalta la pestaña de la pantalla actual
-private fun marcarPestanaActiva(tab: TextView) {
-    tab.setBackgroundResource(R.drawable.bg_tab_selected)
-    tab.setTextColor(tab.context.getColor(R.color.burgundy))
-    tab.setTypeface(tab.typeface, android.graphics.Typeface.BOLD)
-}
-
+// tabActual: opción resaltada en el menú (R.id.tab* de values/ids.xml)
 fun AppCompatActivity.configurarBarraAdmin(tabActual: Int) {
     val toolbar = findViewById<MaterialToolbar>(R.id.toolbarAdmin)
     setSupportActionBar(toolbar)
-
     val correo = correoActual()
     if (correo.isNotEmpty()) toolbar.subtitle = correo
 
-    val pestanas = listOf(
-        R.id.tabInicio to "Inicio",
-        R.id.tabSalas to "Salas",
-        R.id.tabUsuarios to "Usuarios",
-        R.id.tabEventos to "Eventos",
-        R.id.tabAsignaciones to "Asignaciones",
-        R.id.tabReportes to "Reportes"
-    )
-
-    for ((id, nombre) in pestanas) {
-        val tab = findViewById<TextView>(id)
-        if (id == tabActual) marcarPestanaActiva(tab)
-
-        tab.setOnClickListener {
-            when (id) {
-                R.id.tabInicio -> volverAlPanel()
-                R.id.tabEventos -> abrirSeccionAdmin(EventosActivity::class.java)
-                R.id.tabReportes -> abrirSeccionAdmin(ReportesActivity::class.java)
-                R.id.tabUsuarios -> abrirSeccionAdmin(UsuariosActivity::class.java)
-                R.id.tabSalas -> abrirSeccionAdmin(SalasActivity::class.java)
-                R.id.tabAsignaciones -> abrirSeccionAdmin(AsignacionesActivity::class.java)
-                else -> avisarEnDesarrollo(nombre)
-            }
+    instalarMenuLateral(toolbar, "Panel del administrador", listOf(
+        OpcionMenu(R.id.tabInicio, "Inicio") { volverAlPanel() },
+        OpcionMenu(R.id.tabSalas, "Salas") { abrirSeccionAdmin(SalasActivity::class.java) },
+        OpcionMenu(R.id.tabUsuarios, "Usuarios") { abrirSeccionAdmin(UsuariosActivity::class.java) },
+        OpcionMenu(R.id.tabEventos, "Eventos") { abrirSeccionAdmin(EventosActivity::class.java) },
+        OpcionMenu(R.id.tabAsignaciones, "Asignaciones") { abrirSeccionAdmin(AsignacionesActivity::class.java) },
+        OpcionMenu(R.id.tabReportes, "Reportes") { abrirSeccionAdmin(ReportesActivity::class.java) },
+        OpcionMenu(R.id.tabNotificacionesAdmin, "Notificaciones") {
+            abrirSeccionAdmin(NotificacionesAdminActivity::class.java)
         }
-    }
+    ), tabActual)
 }
 
 // Intent explícito hacia otra sección del administrador (lleva el correo)
@@ -156,74 +134,38 @@ fun AppCompatActivity.abrirSeccionAdmin(destino: Class<*>) {
 }
 
 fun AppCompatActivity.volverAlPanel() {
-    if (this !is PanelAdminActivity) finish()
-}
-
-fun AppCompatActivity.manejarMenuAdmin(item: MenuItem): Boolean {
-    return when (item.itemId) {
-        R.id.menu_admin_cerrar_sesion -> {
-            confirmarCerrarSesion()
-            true
-        }
-        R.id.menu_admin_eventos -> {
-            abrirSeccionAdmin(EventosActivity::class.java)
-            true
-        }
-        R.id.menu_admin_usuarios -> {
-            abrirSeccionAdmin(UsuariosActivity::class.java)
-            true
-        }
-        R.id.menu_admin_reportes -> {
-            abrirSeccionAdmin(ReportesActivity::class.java)
-            true
-        }
-        R.id.menu_admin_notificaciones -> {
-            abrirSeccionAdmin(NotificacionesAdminActivity::class.java)
-            true
-        }
-        R.id.menu_admin_salas -> {
-            abrirSeccionAdmin(SalasActivity::class.java)
-            true
-        }
-        R.id.menu_admin_asignaciones -> {
-            abrirSeccionAdmin(AsignacionesActivity::class.java)
-            true
-        }
-        else -> false
+    if (this is PanelAdminActivity) return
+    // Si la pantalla se abrió desde una notificación no hay panel debajo
+    if (isTaskRoot) {
+        val intent = Intent(this, PanelAdminActivity::class.java)
+        intent.putExtra(EXTRA_CORREO, correoActual())
+        startActivity(intent)
     }
+    finish()
 }
 
-// ---------- Barra superior, pestañas y menú del MESERO ----------
+// ---------- Barra superior y menú lateral del MESERO ----------
 
 fun AppCompatActivity.configurarBarraMesero(tabActual: Int) {
     val toolbar = findViewById<MaterialToolbar>(R.id.toolbarMesero)
     setSupportActionBar(toolbar)
-
     val correo = correoActual()
     if (correo.isNotEmpty()) toolbar.subtitle = correo
 
-    val pestanas = listOf(
-        R.id.tabInicio,
-        R.id.tabMisEventos,
-        R.id.tabDisponibilidad,
-        R.id.tabNotificaciones
-    )
-
-    for (id in pestanas) {
-        val tab = findViewById<TextView>(id)
-        if (id == tabActual) marcarPestanaActiva(tab)
-
-        tab.setOnClickListener {
-            when (id) {
-                R.id.tabInicio -> irAInicioMesero()
-                R.id.tabMisEventos -> abrirMisEventos()
-                R.id.tabDisponibilidad ->
-                    abrirSeccionMesero(DisponibilidadActivity::class.java)
-                R.id.tabNotificaciones ->
-                    abrirSeccionMesero(NotificacionesMeseroActivity::class.java)
-            }
-        }
-    }
+    instalarMenuLateral(toolbar, "Panel del mesero", listOf(
+        OpcionMenu(R.id.tabInicio, "Inicio") { irAInicioMesero() },
+        OpcionMenu(R.id.tabMisEventos, "Mis eventos") { abrirMisEventos() },
+        OpcionMenu(R.id.tabDisponibilidad, "Disponibilidad") {
+            abrirSeccionMesero(DisponibilidadActivity::class.java)
+        },
+        OpcionMenu(R.id.tabNotificaciones, "Notificaciones") {
+            abrirSeccionMesero(NotificacionesMeseroActivity::class.java)
+        },
+        OpcionMenu(R.id.tabCapitan, "Funciones de capitán") {
+            abrirSeccionMesero(EventoCapitanActivity::class.java)
+        },
+        OpcionMenu(R.id.tabPerfil, "Mi perfil") { abrirSeccionMesero(PerfilActivity::class.java) }
+    ), tabActual)
 }
 
 // Intent explícito hacia otra sección del mesero.
@@ -261,72 +203,27 @@ fun AppCompatActivity.abrirMisEventos() {
     }
 }
 
-fun AppCompatActivity.manejarMenuMesero(item: MenuItem): Boolean {
-    return when (item.itemId) {
-        R.id.menu_mesero_cerrar_sesion -> {
-            confirmarCerrarSesion()
-            true
-        }
-        R.id.menu_mesero_inicio -> {
-            irAInicioMesero()
-            true
-        }
-        R.id.menu_mesero_mis_eventos -> {
-            abrirMisEventos()
-            true
-        }
-        R.id.menu_mesero_disponibilidad -> {
-            abrirSeccionMesero(DisponibilidadActivity::class.java)
-            true
-        }
-        R.id.menu_mesero_notificaciones -> {
-            abrirSeccionMesero(NotificacionesMeseroActivity::class.java)
-            true
-        }
-        R.id.menu_mesero_perfil -> {
-            abrirSeccionMesero(PerfilActivity::class.java)
-            true
-        }
-        R.id.menu_mesero_capitan -> {
-            abrirSeccionMesero(EventoCapitanActivity::class.java)
-            true
-        }
-        else -> false
-    }
-}
-
-// ---------- Barra superior, pestañas y menú del CAPITÁN ----------
+// ---------- Barra superior y menú lateral del CAPITÁN ----------
 
 fun AppCompatActivity.configurarBarraCapitan(tabActual: Int) {
     val toolbar = findViewById<MaterialToolbar>(R.id.toolbarCapitan)
     setSupportActionBar(toolbar)
-
     val correo = correoActual()
     if (correo.isNotEmpty()) toolbar.subtitle = correo
 
-    val pestanas = listOf(
-        R.id.tabCapEvento,
-        R.id.tabCapAsistencias,
-        R.id.tabCapAvisos,
-        R.id.tabCapReportes
-    )
-
-    for (id in pestanas) {
-        val tab = findViewById<TextView>(id)
-        if (id == tabActual) marcarPestanaActiva(tab)
-
-        tab.setOnClickListener {
-            when (id) {
-                R.id.tabCapEvento -> irAlEventoCapitan()
-                R.id.tabCapAsistencias ->
-                    abrirSeccionCapitan(AsistenciasActivity::class.java)
-                R.id.tabCapAvisos ->
-                    abrirSeccionCapitan(NotificacionesEventoActivity::class.java)
-                R.id.tabCapReportes ->
-                    abrirSeccionCapitan(ReportesCapitanActivity::class.java)
-            }
-        }
-    }
+    instalarMenuLateral(toolbar, "Panel del capitán", listOf(
+        OpcionMenu(R.id.tabCapEvento, "Mi evento") { irAlEventoCapitan() },
+        OpcionMenu(R.id.tabCapAsistencias, "Asistencias") {
+            abrirSeccionCapitan(AsistenciasActivity::class.java)
+        },
+        OpcionMenu(R.id.tabCapAvisos, "Avisos al equipo") {
+            abrirSeccionCapitan(NotificacionesEventoActivity::class.java)
+        },
+        OpcionMenu(R.id.tabCapReportes, "Reportes") {
+            abrirSeccionCapitan(ReportesCapitanActivity::class.java)
+        },
+        OpcionMenu(0, "Volver al panel del mesero") { volverAModoMesero() }
+    ), tabActual)
 }
 
 // Mi evento (Vista 14) queda en la pila; las demás secciones del capitán
@@ -351,36 +248,6 @@ fun AppCompatActivity.volverAModoMesero() {
     intent.putExtra(EXTRA_CORREO, correoActual())
     startActivity(intent)
     finish()
-}
-
-fun AppCompatActivity.manejarMenuCapitan(item: MenuItem): Boolean {
-    return when (item.itemId) {
-        R.id.menu_cap_evento -> {
-            irAlEventoCapitan()
-            true
-        }
-        R.id.menu_cap_asistencias -> {
-            abrirSeccionCapitan(AsistenciasActivity::class.java)
-            true
-        }
-        R.id.menu_cap_avisos -> {
-            abrirSeccionCapitan(NotificacionesEventoActivity::class.java)
-            true
-        }
-        R.id.menu_cap_reportes -> {
-            abrirSeccionCapitan(ReportesCapitanActivity::class.java)
-            true
-        }
-        R.id.menu_cap_modo_mesero -> {
-            volverAModoMesero()
-            true
-        }
-        R.id.menu_cap_cerrar_sesion -> {
-            confirmarCerrarSesion()
-            true
-        }
-        else -> false
-    }
 }
 
 // ---------- Márgenes para las barras del sistema ----------

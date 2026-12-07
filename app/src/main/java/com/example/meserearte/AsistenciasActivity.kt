@@ -2,8 +2,6 @@ package com.example.meserearte
 
 import android.app.TimePickerDialog
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -178,12 +176,4 @@ class AsistenciasActivity : AppCompatActivity() {
             }
             .show()
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_capitan, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuCapitan(item) || super.onOptionsItemSelected(item)
 }

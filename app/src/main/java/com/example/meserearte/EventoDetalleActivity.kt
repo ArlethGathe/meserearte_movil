@@ -2,8 +2,6 @@ package com.example.meserearte
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
@@ -228,12 +226,4 @@ class EventoDetalleActivity : AppCompatActivity() {
         if (e.capitanNombre.isNotEmpty()) append("Capitán: ${e.capitanNombre}\n")
         append("Ubicación: https://www.google.com/maps/search/?api=1&query=${android.net.Uri.encode(e.lugar)}")
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_admin, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuAdmin(item) || super.onOptionsItemSelected(item)
 }

@@ -167,7 +167,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Crear sala como admin" />
+            android:text="Registrarme y crear mi sala" />
 
         <!-- Botón mesero -->
         <Button

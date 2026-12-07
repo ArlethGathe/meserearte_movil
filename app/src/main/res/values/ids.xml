@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Identificadores de las secciones de cada menú lateral.
+     Las pantallas los usan para marcar la opción actual. -->
+<resources>
+    <item name="tabInicio" type="id" />
+    <item name="tabSalas" type="id" />
+    <item name="tabUsuarios" type="id" />
+    <item name="tabEventos" type="id" />
+    <item name="tabAsignaciones" type="id" />
+    <item name="tabReportes" type="id" />
+    <item name="tabNotificacionesAdmin" type="id" />
+    <item name="tabMisEventos" type="id" />
+    <item name="tabDisponibilidad" type="id" />
+    <item name="tabNotificaciones" type="id" />
+    <item name="tabCapitan" type="id" />
+    <item name="tabPerfil" type="id" />
+    <item name="tabCapEvento" type="id" />
+    <item name="tabCapAsistencias" type="id" />
+    <item name="tabCapAvisos" type="id" />
+    <item name="tabCapReportes" type="id" />
+</resources>

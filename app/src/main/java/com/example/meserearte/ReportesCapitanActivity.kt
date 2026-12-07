@@ -2,8 +2,6 @@ package com.example.meserearte
 
 import android.content.DialogInterface
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -241,12 +239,4 @@ class ReportesCapitanActivity : AppCompatActivity() {
             .setPositiveButton("Cerrar", null)
             .show()
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_capitan, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuCapitan(item) || super.onOptionsItemSelected(item)
 }

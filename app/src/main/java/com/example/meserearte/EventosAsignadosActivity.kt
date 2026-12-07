@@ -3,8 +3,6 @@ package com.example.meserearte
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -120,15 +118,5 @@ class EventosAsignadosActivity : AppCompatActivity() {
         } catch (ex: ActivityNotFoundException) {
             mostrarSnackbar("No hay una aplicación para compartir el evento")
         }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_mesero, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return if (manejarMenuMesero(item)) true
-        else super.onOptionsItemSelected(item)
     }
 }

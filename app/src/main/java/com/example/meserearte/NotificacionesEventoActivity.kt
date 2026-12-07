@@ -1,8 +1,6 @@
 package com.example.meserearte
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -158,12 +156,4 @@ class NotificacionesEventoActivity : AppCompatActivity() {
                 if (enviados.isEmpty()) View.VISIBLE else View.GONE
         }
     }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_capitan, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        manejarMenuCapitan(item) || super.onOptionsItemSelected(item)
 }

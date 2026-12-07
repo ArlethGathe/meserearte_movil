@@ -5,73 +5,18 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- Barra superior con menú de opciones -->
+    <!-- Barra superior: solo el ícono ☰ abre el menú lateral -->
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbarAdmin"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@color/brown_dark"
         android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar"
+        app:navigationIcon="@drawable/ic_menu"
+        app:navigationContentDescription="Abrir menú"
         app:popupTheme="@style/ThemeOverlay.MaterialComponents.Light"
         app:subtitleTextColor="@color/tan"
         app:title="MesereArte · Administrador"
         app:titleTextColor="@android:color/white" />
-
-    <!-- Pestañas desplazables -->
-    <HorizontalScrollView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/cream_card"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/tabInicio"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Inicio" />
-
-            <TextView
-                android:id="@+id/tabSalas"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Salas" />
-
-            <TextView
-                android:id="@+id/tabUsuarios"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Usuarios" />
-
-            <TextView
-                android:id="@+id/tabEventos"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Eventos" />
-
-            <TextView
-                android:id="@+id/tabAsignaciones"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Asignaciones" />
-
-            <TextView
-                android:id="@+id/tabReportes"
-                style="@style/Mesere.Tab"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Reportes" />
-
-        </LinearLayout>
-    </HorizontalScrollView>
 
 </LinearLayout>

@@ -24,4 +24,10 @@
     <!-- Textos secundarios y bordes -->
     <color name="text_secondary">#757575</color>
     <color name="border">#E6D5BC</color>
+
+    <!-- Menú lateral (Navigation Drawer) -->
+    <color name="menu_fondo">#3A0A0C</color>
+    <color name="menu_opcion_activa">#33FFFFFF</color>
+    <color name="menu_avatar">#C62838</color>
+    <color name="menu_subtitulo">#D9C9C9</color>
 </resources>

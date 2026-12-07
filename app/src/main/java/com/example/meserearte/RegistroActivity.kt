@@ -32,16 +32,18 @@ class RegistroActivity : AppCompatActivity() {
         val btnUnirme = findViewById<Button>(R.id.btnUnirme)
         val tvVolverLogin = findViewById<TextView>(R.id.tvVolverLogin)
 
-        // Cambiar la interfaz según el rol
-        rgRol.setOnCheckedChangeListener { _, checkedId ->
+        // El administrador no escribe nada de la sala: se crea automáticamente
+        // con un código único. Solo el mesero escribe el código para unirse.
+        fun mostrarCamposDe(checkedId: Int) {
             if (checkedId == R.id.rbRegistroAdmin) {
-                tvSalaEtiqueta.text = "Nombre de la nueva sala"
-                etSala.hint = "Nombre de tu sala"
-                etSala.inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                        android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+                tvSalaEtiqueta.visibility = View.GONE
+                etSala.visibility = View.GONE
+                etSala.error = null
                 btnCrearSala.visibility = View.VISIBLE
                 btnUnirme.visibility = View.GONE
             } else if (checkedId == R.id.rbRegistroMesero) {
+                tvSalaEtiqueta.visibility = View.VISIBLE
+                etSala.visibility = View.VISIBLE
                 tvSalaEtiqueta.text = "Código de sala"
                 etSala.hint = "Ejemplo: MESA7K2QX"
                 etSala.inputType = android.text.InputType.TYPE_CLASS_TEXT or
@@ -50,11 +52,13 @@ class RegistroActivity : AppCompatActivity() {
                 btnUnirme.visibility = View.VISIBLE
             }
         }
+        mostrarCamposDe(rgRol.checkedRadioButtonId)
+        rgRol.setOnCheckedChangeListener { _, checkedId -> mostrarCamposDe(checkedId) }
 
         fun cargando(activo: Boolean) {
             btnCrearSala.isEnabled = !activo
             btnUnirme.isEnabled = !activo
-            btnCrearSala.text = if (activo) "Creando cuenta…" else "Crear sala como admin"
+            btnCrearSala.text = if (activo) "Creando cuenta…" else "Registrarme y crear mi sala"
             btnUnirme.text = if (activo) "Creando cuenta…" else "Unirme como mesero"
         }
 
@@ -84,8 +88,9 @@ class RegistroActivity : AppCompatActivity() {
                 etTelefono.error = "El teléfono debe tener 10 dígitos"
                 etTelefono.requestFocus(); return
             }
-            if (sala.isEmpty()) {
-                etSala.error = "Este campo es obligatorio"; etSala.requestFocus(); return
+            if (rol == Reglas.ROL_MESERO && sala.isEmpty()) {
+                etSala.error = "Escribe el código que te compartió tu administrador"
+                etSala.requestFocus(); return
             }
             if (rol == Reglas.ROL_MESERO && !Reglas.codigoConFormatoValido(sala)) {
                 etSala.error = "El código tiene el formato MESA seguido de 5 caracteres"
@@ -104,7 +109,9 @@ class RegistroActivity : AppCompatActivity() {
                 }.onFailure { mostrarSnackbar(it.mensaje()) }
             }
             if (rol == Reglas.ROL_ADMIN) {
-                Repositorio.registrarAdmin(nombre, apellido, correo, contrasena, telefono, sala, alTerminar)
+                // Sala generada automáticamente (se puede renombrar después en «Salas»)
+                val nombreSala = "Sala de $nombre $apellido"
+                Repositorio.registrarAdmin(nombre, apellido, correo, contrasena, telefono, nombreSala, alTerminar)
             } else {
                 Repositorio.registrarMesero(nombre, apellido, correo, contrasena, telefono, sala, alTerminar)
             }
@@ -120,8 +127,9 @@ class RegistroActivity : AppCompatActivity() {
         Repositorio.obtenerSala(usuario.salaId) { r ->
             val codigo = r.getOrNull()?.codigo ?: ""
             MaterialAlertDialogBuilder(this)
-                .setTitle("Sala creada")
-                .setMessage("Comparte este código con tus meseros para que se registren:\n\n$codigo")
+                .setTitle("Tu sala está lista")
+                .setMessage("Este es el código de tu sala. Compártelo con tus meseros para que se " +
+                        "registren:\n\n$codigo\n\nTambién lo encuentras en Inicio y en «Salas».")
                 .setCancelable(false)
                 .setNeutralButton("Compartir") { _, _ ->
                     compartirTexto("Código de sala MesereArte",
